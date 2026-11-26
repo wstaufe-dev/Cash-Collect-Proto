@@ -1,0 +1,4 @@
+# Windows files keep CRLF line endings in every checkout and zip download.
+*.bat -text
+*.bas -text
+*.ps1 -text
