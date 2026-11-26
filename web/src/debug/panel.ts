@@ -1,13 +1,11 @@
-/** DOM debug panel: forced scenarios, MB table, RNG seed, turbo, session stats, transcripts. */
+/** DOM debug panel: forced scenarios, RNG seed, turbo, session stats, transcripts. */
 import type { GameConfig, RoundResult } from '../../../src/engine/index.ts';
 import { credits } from '../art/theme.ts';
 import type { Scenario } from './force.ts';
 
 export interface DebugHooks {
   force(s: Scenario): void;
-  setMbTable(i: number | undefined): void;
   setTurbo(on: boolean): void;
-  setShowWeighted(on: boolean): void;
   useSeed(seed: number | null): void;
   addCredits(n: number): void;
 }
@@ -44,19 +42,13 @@ export class DebugPanel {
     this.pending = document.createElement('div');
     this.pending.style.cssText = 'color:#f3d27a;min-height:1.2em;margin-bottom:4px';
     const scenarios: [string, Scenario][] = [
-      ['Free games (3 SC1)', 'fg3'], ['Free games (5 SC1)', 'fg5'], ['Hold & Spin (6+ MB)', 'hns'],
-      ['FG + Hold & Spin', 'fg+hns'], ['Big line win', 'bigwin'],
+      ['Collector + gems', 'collector'], ['More Spins only', 'spins'], ['Doubles only', 'doubles'],
+      ['Throw only', 'throw'], ['All three pots', 'all'], ['Big line win', 'bigwin'],
     ];
     this.el.append(this.pending, ...scenarios.map(([l, s]) => btn(l, () => { hooks.force(s); this.pending.textContent = `Forced: ${l}`; })));
 
-    this.el.append(h('MB table'));
-    const sel = document.createElement('select');
-    sel.append(new Option('Drawn (85/10/5)', ''), ...cfg.mbTables.map((t, i) => new Option(`Always ${t.name}`, String(i))));
-    sel.addEventListener('change', () => hooks.setMbTable(sel.value === '' ? undefined : Number(sel.value)));
-    this.el.append(sel);
-
     this.el.append(h('Presentation'));
-    this.el.append(toggleBtn('Turbo', hooks.setTurbo), toggleBtn('Mark weighted HnS cell', hooks.setShowWeighted));
+    this.el.append(toggleBtn('Turbo', hooks.setTurbo));
 
     this.el.append(h('Random numbers'));
     const seed = Object.assign(document.createElement('input'), { type: 'text', placeholder: 'seed' });
@@ -99,10 +91,10 @@ export class DebugPanel {
     if (!r) { this.last.textContent = '-'; return; }
     const b = r.breakdown;
     const parts: [string, number][] = [
-      ['Base lines', b.baseLines], ['Base scatter', b.baseScatter], ['FG lines', b.freeLines], ['FG scatter', b.freeScatter],
-      ['HnS credits', b.hnsCreditsBase + b.hnsCreditsFree], ...this.cfg.jackpots.map((j, i) => [j.name, b.jackpots[i]] as [string, number]),
+      ['Base lines', b.baseLines], ['CC gems', b.ccGemCredits], ['CC coins', b.ccCoinCredits],
+      ...this.cfg.jackpots.map((j, i) => [j.name, b.jackpots[i]] as [string, number]),
     ];
-    this.last.textContent = `Round ${r.roundId}  MB table ${this.cfg.mbTables[r.mbTable].name}\n` +
+    this.last.textContent = `Round ${r.roundId}\n` +
       parts.filter(([, v]) => v > 0).map(([k, v]) => `${k.padEnd(13)}${credits(v)}`).join('\n') +
       `\nTotal        ${credits(r.totalWin)}\nEvents       ${r.events.length}`;
   }

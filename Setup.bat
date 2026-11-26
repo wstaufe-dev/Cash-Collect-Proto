@@ -1,6 +1,6 @@
 @echo off
-rem Claude-Proto: one-time setup. Installs the project's packages (run again after updating the project).
-title Claude-Proto - Setup
+rem Cash-Collect-Proto: one-time setup. Installs the project's packages (run again after updating the project).
+title Cash-Collect-Proto - Setup
 cd /d "%~dp0"
 rem --- Check Node.js is installed and new enough (Vite 8 needs 20.19+ or 22.12+) ---
 where node >nul 2>nul

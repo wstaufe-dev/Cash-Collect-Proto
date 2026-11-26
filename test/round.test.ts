@@ -180,6 +180,13 @@ describe('Cash Collect rules over many seeded bonuses', () => {
 
       for (const s of steps) {
         expect(s.stripSize).toBe(size);
+        // Each cell shows its strip stop: gems on MB1, coins on MB2, blanks (and snowballs) elsewhere.
+        const strip = cfg.ccStrips[size];
+        expect(s.stops).toHaveLength(N * N);
+        for (let cell = 0; cell < N * N; cell++) {
+          const item = s.landed.find((i) => i.cell === cell);
+          expect(strip[s.stops[cell]]).toBe(item ? (item.kind === 'gem' ? 1 : 2) : 0);
+        }
         expect(s.frame.size).toBe(size);
         const cells = [...s.landed, ...s.thrown].map((i) => i.cell);
         expect(new Set(cells).size).toBe(cells.length); // snowballs land on blank cells only

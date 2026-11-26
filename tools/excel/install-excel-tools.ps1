@@ -1,15 +1,15 @@
-# Claude-Proto: Install Excel Tools
+# Cash-Collect-Proto: Install Excel Tools
 #
 # Opens the math workbook in a hidden Excel, imports tools\excel\ProtoTools.bas,
 # runs InstallToolButtons (Tools tab), adds an empty Sim Results tab, and saves
-# math\Proto_v2.xlsm. If Proto_v2.xlsm already exists, it refreshes the macros
+# math\CashCollect.xlsm. If CashCollect.xlsm already exists, it refreshes the macros
 # in it instead. Run it through "Install Excel Tools.bat".
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $bas  = Join-Path $root 'tools\excel\ProtoTools.bas'
-$xlsx = Join-Path $root 'math\Proto_v2.xlsx'
-$xlsm = Join-Path $root 'math\Proto_v2.xlsm'
+$xlsx = Join-Path $root 'math\CashCollect.xlsx'
+$xlsm = Join-Path $root 'math\CashCollect.xlsm'
 
 function Say($msg)  { Write-Host "  $msg" }
 function Fail($msg) { Write-Host ""; Write-Host "  $msg" -ForegroundColor Red; exit 1 }
@@ -17,7 +17,7 @@ function Fail($msg) { Write-Host ""; Write-Host "  $msg" -ForegroundColor Red; e
 if (-not (Test-Path $bas)) { Fail "Can't find $bas" }
 if (Test-Path $xlsm)     { $src = $xlsm; $updating = $true }
 elseif (Test-Path $xlsx) { $src = $xlsx; $updating = $false }
-else { Fail "Can't find math\Proto_v2.xlsx or math\Proto_v2.xlsm" }
+else { Fail "Can't find math\CashCollect.xlsx or math\CashCollect.xlsm" }
 
 # Excel must be closed: an open copy locks the file, and Excel reads the trust setting at startup.
 while (Get-Process EXCEL -ErrorAction SilentlyContinue) {
@@ -117,7 +117,7 @@ finally {
 if (-not $ok) { exit 1 }
 
 Write-Host ""
-Write-Host "  Saved math\Proto_v2.xlsm with the Tools and Sim Results tabs." -ForegroundColor Green
+Write-Host "  Saved math\CashCollect.xlsm with the Tools and Sim Results tabs." -ForegroundColor Green
 
 # Check that the exporter can read the new workbook (writes to a temp file; the project is not changed).
 if ((Get-Command npm.cmd -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $root 'node_modules'))) {
@@ -135,5 +135,5 @@ if ((Get-Command npm.cmd -ErrorAction SilentlyContinue) -and (Test-Path (Join-Pa
 
 if (-not $updating) {
   Write-Host ""
-  Say "Next: upload math\Proto_v2.xlsm to GitHub (repository page > Add file > Upload files, into the math folder)."
+  Say "Next: upload math\CashCollect.xlsm to GitHub (repository page > Add file > Upload files, into the math folder)."
 }

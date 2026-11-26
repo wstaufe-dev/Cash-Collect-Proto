@@ -1,5 +1,7 @@
 # v3 Cash Collect — draft game logic
 
+> Superseded by `docs/RULES.md`, which records the agreed rules. Kept for history.
+
 Status: **draft for discussion**, revised after round 2 of the research.
 Nothing here is final. Working names are placeholders. Numbers in *italics*
 are starting suggestions from the research (`RESEARCH.md`); the math

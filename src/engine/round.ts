@@ -240,8 +240,11 @@ function cashCollect(ctx: Ctx, pots: boolean[], triggerGems: GemLanding[]): numb
     const strip = cfg.ccStrips[size];
     const landed: CcItem[] = [];
     const blanks: number[] = [];
+    const stops: number[] = [];
     for (let cell = 0; cell < N * N; cell++) {
-      const sym = strip[randInt(src, strip.length)];
+      const stop = randInt(src, strip.length);
+      stops.push(stop);
+      const sym = strip[stop];
       if (sym === CC_GEM) landed.push({ id: nextId++, cell, kind: 'gem', prizes: prizesFor('gem'), source: 'strip' });
       else if (sym === CC_COIN) landed.push({ id: nextId++, cell, kind: 'coin', prizes: prizesFor('coin'), source: 'strip' });
       else blanks.push(cell);
@@ -274,7 +277,7 @@ function cashCollect(ctx: Ctx, pots: boolean[], triggerGems: GemLanding[]): numb
     spinsLeft += spinsAdded;
 
     ctx.events.push({
-      type: 'ccSpin', spin, stripSize, frame: stopFrame, landed, thrown, throwFired, coinsCollected, coinsLost,
+      type: 'ccSpin', spin, stripSize, stops, frame: stopFrame, landed, thrown, throwFired, coinsCollected, coinsLost,
       moves: g.moves, spinsAdded, spinsLeft, total, meters: ctx.state.meters.slice(),
     });
   }

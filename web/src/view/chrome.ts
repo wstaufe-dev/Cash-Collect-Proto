@@ -80,7 +80,7 @@ function lantern(x: number, cord: number, s: number): Container {
 export class Title extends Container {
   constructor() {
     super();
-    const t = new Text({ text: 'GOLDEN FORTUNE', style: { ...goldStyle(34), letterSpacing: 5 } });
+    const t = new Text({ text: 'CASH COLLECT', style: { ...goldStyle(34), letterSpacing: 5 } });
     t.anchor.set(0.5, 0);
     t.position.set(DESIGN_W / 2, 8);
     this.addChild(t);
@@ -109,17 +109,16 @@ class Plaque extends Container {
   }
 }
 
-/** Grand across the top; Minor, Major, Mini in a row beneath it. */
+/** Grand across the top; Major, Maxi, Minor, Mini in a row beneath it. */
 export class Meters extends Container {
   private readonly plaques: Plaque[];
   constructor(private readonly names: string[], private readonly anim: Anim) {
     super();
-    const colors: Record<string, number> = { Grand: 0xb8860b, Major: 0xb3202a, Minor: 0x1f5fb8, Mini: 0x17895f };
+    const colors: Record<string, number> = { Grand: 0xb8860b, Major: 0xb3202a, Maxi: 0x7a35b8, Minor: 0x1f5fb8, Mini: 0x17895f };
+    const row = (i: number) => ({ x: 96 + i * 176, y: 214, w: 168, h: 74, size: 25 });
     const spec: Record<string, { x: number; y: number; w: number; h: number; size: number }> = {
       Grand: { x: DESIGN_W / 2, y: 112, w: 640, h: 96, size: 48 },
-      Minor: { x: 128, y: 214, w: 204, h: 74, size: 30 },
-      Major: { x: DESIGN_W / 2, y: 214, w: 232, h: 84, size: 34 },
-      Mini: { x: DESIGN_W - 128, y: 214, w: 204, h: 74, size: 30 },
+      Major: row(0), Maxi: row(1), Minor: row(2), Mini: row(3),
     };
     this.plaques = names.map((n) => {
       const s = spec[n] ?? spec.Mini;

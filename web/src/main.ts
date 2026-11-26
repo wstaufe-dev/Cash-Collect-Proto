@@ -1,19 +1,20 @@
 import { Application, Container } from 'pixi.js';
-import raw from '../../math/proto_v2.config.json';
+import raw from '../../math/cashcollect.config.json';
 import {
   cashIn, cashOut, createState, CryptoRandom, loadConfig, playRound, SeededRandom, settleRound,
   type RandomSource, type RawConfig, type RoundOptions, type RoundResult,
 } from '../../src/engine/index.ts';
 import { createSymbolArt } from './art/symbols.ts';
-import { DESIGN_H, DESIGN_W, GRID_X, GRID_Y, money, setDenomination } from './art/theme.ts';
-import { findStops, type Scenario } from './debug/force.ts';
+import { CC_Y, DESIGN_H, DESIGN_W, GEM_PALETTE, GRID_X, GRID_Y, money, POT_LABELS, POT_SCALE, POT_XS, POT_Y, setDenomination } from './art/theme.ts';
+import { forcedFor, type Scenario } from './debug/force.ts';
 import { DebugPanel } from './debug/panel.ts';
 import { Presenter } from './game/Presenter.ts';
 import { Anim } from './view/anim.ts';
 import { Background, Banner, Hud, MessageBar, Meters, Title } from './view/chrome.ts';
+import { CcPanel } from './view/CcPanel.ts';
+import { CcView } from './view/CcView.ts';
 import { GridView } from './view/GridView.ts';
-import { HnsView } from './view/HnsView.ts';
-import { allCreditValues } from './view/coins.ts';
+import { prebakeLabels } from './view/coins.ts';
 import { Particles } from './view/Particles.ts';
 import { glowTexture, Pot } from './view/Pot.ts';
 
@@ -45,51 +46,33 @@ const art = await createSymbolArt(app.renderer);
 
 const background = new Background(anim);
 const glow = glowTexture(app.renderer);
-const pot = new Pot(glow, anim);
+const pots = POT_LABELS.map((label, p) => new Pot(glow, anim, { x: POT_XS[p], y: POT_Y, scale: POT_SCALE, orbs: GEM_PALETTE[p], label }));
 const particles = new Particles(glow, anim);
 const grid = new GridView(cfg, art, anim);
-const hns = new HnsView(cfg, art, anim);
 grid.position.set(GRID_X, GRID_Y);
-hns.position.set(GRID_X, GRID_Y);
+const cc = new CcView(cfg, art, anim);
+cc.position.set(GRID_X, CC_Y);
+const panel = new CcPanel(cfg, anim);
 const meters = new Meters(cfg.jackpots.map((j) => j.name), anim);
 const message = new MessageBar();
 const banner = new Banner(anim);
 const hud = new Hud(cfg.bet);
-root.addChild(background, new Title(), meters, pot, grid, hns, particles, message, hud, banner);
+root.addChild(background, new Title(), meters, ...pots, panel, grid, cc, particles, message, hud, banner);
 
 // Display-only starting position (not an outcome).
 grid.snapTo(cfg.baseReels.map((s) => Math.floor(Math.random() * s.length)));
 meters.show(state.meters);
 hud.setBalance(state.credits);
 message.set('PRESS SPIN TO PLAY');
-
-/** Set while Hold & Spin is waiting for the player to press SPIN. */
-let spinWaiter: (() => void) | null = null;
-/** When the current SPIN prompt appeared (taps just after it are leftover skip taps, not a respin). */
-let promptAt = 0;
-const waitForSpin = (prompt: string) => new Promise<void>((resolve) => {
-  anim.skipping = false; // a skip earlier in the round doesn't carry into the respins
-  promptAt = performance.now();
-  message.set(prompt);
-  hud.setSpinState('ready');
-  spinWaiter = () => {
-    spinWaiter = null;
-    hud.setSpinState('busy');
-    resolve();
-  };
-});
-art.prebake(allCreditValues(cfg));
-const presenter = new Presenter(cfg, { background, grid, hns, meters, message, banner, hud, pot, particles }, anim, waitForSpin);
+art.prebake(prebakeLabels(cfg));
+const presenter = new Presenter(cfg, { grid, cc, panel, meters, message, banner, hud, pots, particles }, anim);
 
 let forced: Scenario | null = null;
-let forcedTable: number | undefined;
 let busy = false;
 
-const panel = new DebugPanel(cfg, {
+const debug = new DebugPanel(cfg, {
   force: (s) => { forced = s; },
-  setMbTable: (i) => { forcedTable = i; },
   setTurbo: (on) => { presenter.turbo = on; anim.speed = on ? 2.5 : 1; },
-  setShowWeighted: (on) => { hns.showWeighted = on; },
   useSeed: (seed) => { rng = seed === null ? new CryptoRandom() : new SeededRandom(seed); },
   addCredits: (n) => { state.credits += n; if (!busy) hud.setBalance(state.credits); refreshSpin(); },
 });
@@ -101,21 +84,17 @@ function refreshSpin() {
 refreshSpin();
 
 async function spin() {
-  if (spinWaiter) {
-    if (performance.now() - promptAt < 400) return; // ignore a double-tap that was meant as SKIP
-    spinWaiter();
-    return;
-  }
   if (busy) { anim.skipping = true; return; }
   if (state.credits < cfg.bet) { message.set(state.credits === 0 ? 'PRESS CASH IN TO PLAY' : 'INSUFFICIENT CREDITS'); return; }
 
-  const opts: RoundOptions = { forceMbTable: forcedTable };
+  const opts: RoundOptions = {};
   if (forced) {
-    const stops = findStops(cfg, forced);
-    if (stops) opts.forceBaseStops = stops;
+    const f = forcedFor(cfg, forced);
+    if (f.stops) opts.forceBaseStops = f.stops;
     else console.warn(`No stops found for scenario ${forced}`);
+    if (f.pots) opts.forcePots = f.pots;
     forced = null;
-    panel.clearPending();
+    debug.clearPending();
   }
 
   const result = playRound(cfg, state, rng, opts);
@@ -132,7 +111,7 @@ async function spin() {
     hud.setBalance(state.credits);
     meters.show(state.meters);
     refreshSpin();
-    panel.record(result);
+    debug.record(result);
   }
 }
 
@@ -160,4 +139,4 @@ window.addEventListener('keydown', (e) => {
 
 // For debugging in the console.
 let current: RoundResult | null = null;
-Object.assign(window, { game: { cfg, state, waitingForSpin: () => spinWaiter !== null, currentRound: () => current } });
+Object.assign(window, { game: { cfg, state, currentRound: () => current } });

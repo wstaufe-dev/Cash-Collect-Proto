@@ -46,3 +46,32 @@ re-read the pages and update the research.
 **Next:** the designer answers the open questions, especially Q5 and Q6
 (zone placement and stray coins) and Q7 (snowball rules). Screenshots of
 the machine's help screens would settle most of them.
+
+## 2026-11-26 (later) — Design decisions and first build
+
+**Decided by the designer** (answers to the draft's open questions):
+- Pots keep no state between spins. Triggers: collector symbol on reel 1 with
+  gems, or gems alone via a per-pot draw on a gem-count table.
+- No coins in the base game: money balls became gems, coloured 10/10/10/1
+  (Green, Blue, Red, Tri). Gems land on all reels; the collector on reel 1 only.
+- Trigger gems map to the bottom three rows of the 5 × 5 grid. The collector
+  starts anywhere and first collects the trigger gems.
+- Coins outside the collector are dimmed as soon as the cells stop, and lost.
+- The third pot throws snowballs that become gems at random cells (1 spin in 3
+  on average), collected like any gem.
+- More Spins puts +1/+2/+3 (spins only, weighted) on coins. Doubles uses a
+  chance table and splits items as they land.
+- Cash Collect only: no scatter, free games or jackpot pick.
+- Jackpots on gems only. Grand and Major only from base game gems; Major
+  resets at $1,000; new static Maxi at $100. Names kept.
+- Bonus strips: one per collector size (2×2, 3×3, 4×4, 5×5), MB1 = gem,
+  MB2 = coin, unweighted. Two MB tables: base (with Grand/Major) and bonus.
+- Power-ups 5/9/12 gems → 3×3/4×4/5×5 with +3/+2/+1 spins; 5 starting spins.
+- Separate repository and package (`Cash-Collect-Proto`), reusing the
+  Golden Fortune art.
+
+**Built:** `docs/RULES.md` (supersedes `GAME_LOGIC_DRAFT.md`), the workbook
+with placeholder math (~96% RTP, bonus ~1 in 78), engine, exporter,
+simulator with exact pot-pop figures, tests, and the playable game.
+
+**Next:** the designer's math and art.

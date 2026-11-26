@@ -2,41 +2,33 @@
  * Presentation adapter. Animates a RoundResult's events in order and shows
  * only values carried by those events; it never recalculates an outcome.
  */
-import type { GameConfig, Lock, MbLanding, RoundResult } from '../../../src/engine/index.ts';
-import { money } from '../art/theme.ts';
+import { POTS, TRI, type CcCollect, type CcItem, type CcMove, type GameConfig, type RoundResult } from '../../../src/engine/index.ts';
+import { CC_Y, CELL_H, CELL_W, DESIGN_W, GRID_X, GRID_Y, money, POT_LABELS, ROWS } from '../art/theme.ts';
 import type { Anim } from '../view/anim.ts';
-import type { Background, Banner, Hud, MessageBar, Meters } from '../view/chrome.ts';
+import type { CcPanel } from '../view/CcPanel.ts';
+import type { CcView } from '../view/CcView.ts';
+import type { Banner, Hud, MessageBar, Meters } from '../view/chrome.ts';
+import { itemLabel } from '../view/coins.ts';
 import type { GridView } from '../view/GridView.ts';
-import type { HnsView } from '../view/HnsView.ts';
 import type { Particles } from '../view/Particles.ts';
 import type { Pot } from '../view/Pot.ts';
-import { CELL_H, CELL_W, GRID_X, GRID_Y, ROWS } from '../art/theme.ts';
 
 export interface Views {
-  background: Background;
   grid: GridView;
-  hns: HnsView;
+  cc: CcView;
+  panel: CcPanel;
   meters: Meters;
   message: MessageBar;
   banner: Banner;
   hud: Hud;
-  pot: Pot;
+  pots: Pot[];
   particles: Particles;
 }
 
 export class Presenter {
   turbo = false;
 
-  /**
-   * @param waitForSpin Resolves when the player presses SPIN. Hold & Spin waits
-   *   for it before every respin; `prompt` is shown under the reels meanwhile.
-   */
-  constructor(
-    private readonly cfg: GameConfig,
-    private readonly v: Views,
-    private readonly anim: Anim,
-    private readonly waitForSpin: (prompt: string) => Promise<void>,
-  ) {}
+  constructor(private readonly cfg: GameConfig, private readonly v: Views, private readonly anim: Anim) {}
 
   private get t() {
     return this.turbo || this.anim.skipping;
@@ -49,112 +41,112 @@ export class Presenter {
     v.message.set('');
 
     let shown = 0;
-    let fgTotal = 0;
-    let baseStops: number[] = [];
-    let baseMb: MbLanding[] = [];
-    v.grid.setMbTable(result.mbTable);
-    let locks: Lock[] = [];
-    let respinsLeft = 0;
+    let ccTotal = 0;
+    this.items.clear();
+    for (const e of result.events) {
+      if (e.type === 'ccStart') for (const i of e.items) this.items.set(i.id, i);
+      if (e.type === 'ccSpin') for (const i of [...e.landed, ...e.thrown]) this.items.set(i.id, i);
+    }
     const addWin = (n: number) => { shown += n; v.hud.setWin(shown); };
 
     for (const e of result.events) {
       switch (e.type) {
         case 'spin': {
-          if (e.mode === 'base') { baseStops = e.stops; baseMb = e.mbPrizes; }
-          else {
-            // A slam only speeds up the free game in progress, never the rest of the session.
-            this.anim.skipping = false;
-            v.message.set(`FREE GAME ${e.freeGame} OF ${fgTotal}`);
-          }
-          // In the base game and free games, each coin that lands sends sparks up into the pot as its reel stops.
+          // Each gem sends sparks into its pot (a Tri gem into all three) as its reel stops.
           const flights: Promise<void>[] = [];
-          const onReelStop = e.mbPrizes.length
-            ? (reel: number) => {
-              for (const m of e.mbPrizes) {
-                if (Math.floor(m.cell / ROWS) !== reel) continue;
-                const from = { x: GRID_X + reel * CELL_W + CELL_W / 2, y: GRID_Y + (m.cell % ROWS) * CELL_H + CELL_H / 2 };
-                void v.grid.pulse([m.cell], 350);
-                flights.push(v.particles.burst(from, v.pot.target, () => v.pot.absorb(), { turbo: this.t }));
-              }
+          const onReelStop = (reel: number) => {
+            for (const g of e.gems) {
+              if (Math.floor(g.cell / ROWS) !== reel) continue;
+              const from = { x: GRID_X + reel * CELL_W + CELL_W / 2, y: GRID_Y + (g.cell % ROWS) * CELL_H + CELL_H / 2 };
+              void v.grid.pulse([g.cell], 350);
+              POTS.forEach((_, p) => {
+                if (g.color !== p && g.color !== TRI) return;
+                flights.push(v.particles.burst(from, v.pots[p].target, () => v.pots[p].absorb(), { turbo: this.t, count: 10 }));
+              });
             }
-            : undefined;
-          await v.grid.spin(e.stops, e.grid, e.mbPrizes, this.t, onReelStop);
+          };
+          await v.grid.spin(e.stops, e.gems, e.collectorLanded, this.t, onReelStop);
           await Promise.all(flights);
           if (e.lineWins.length) {
             addWin(e.lineTotal);
-            if (e.mode === 'base') v.message.set(`WIN ${money(e.lineTotal)}`);
-            else v.message.set(`FREE GAME ${e.freeGame} OF ${fgTotal} · WIN ${money(e.lineTotal)}`);
+            v.message.set(`WIN ${money(e.lineTotal)}`);
             await v.grid.showLineWins(e.lineWins, this.t ? 400 : 1100);
-            // Free games play on their own, so give each winning line a moment before the next spin.
-            if (e.mode === 'free' && !this.t) await v.grid.cycleLines(e.lineWins, 650);
           }
-          if (e.scatterCount >= cfg.fgTriggerCount) {
-            addWin(e.scatterPay);
-            await v.grid.pulse(cellsOf(e.grid, cfg.scatter), this.t ? 400 : 1000);
-            if (e.mode === 'free' && e.freeGamesAwarded) {
-              fgTotal += e.freeGamesAwarded;
-              await v.banner.show(`+${e.freeGamesAwarded} FREE GAMES`, e.scatterPay ? `+${money(e.scatterPay)}` : '', this.t ? 400 : 1100);
-            }
+          if (e.pots.some(Boolean)) {
+            const cells = e.gems.map((g) => g.cell);
+            if (e.collectorLanded) cells.push(e.grid.slice(0, ROWS).findIndex((s) => s === cfg.collector));
+            void v.grid.pulse(cells, this.t ? 400 : 1000);
+            await Promise.all(v.pots.map((pot, p) => (e.pots[p] ? pot.pop() : Promise.resolve())));
           }
-          if (e.hnsTrigger) await v.grid.pulse(cellsOf(e.grid, cfg.money), this.t ? 400 : 1000);
           v.grid.clearWins();
-          // A short pause after a free game with no win, so the spins don't run together.
-          if (e.mode === 'free' && !e.lineWins.length && !e.scatterPay && !e.hnsTrigger) await this.anim.wait(this.t ? 150 : 550);
           break;
         }
 
-        case 'freeGamesStart':
+        case 'ccStart': {
           this.anim.skipping = false;
-          fgTotal = e.games;
-          await v.banner.show('FREE GAMES', `${e.games} FREE GAMES`, this.t ? 500 : 1400);
-          v.background.draw(true);
-          v.grid.setMode('free', baseStops, baseMb);
-          break;
-
-        case 'freeGamesEnd':
-          this.anim.skipping = false;
-          await v.banner.countUp('FREE GAMES WIN', e.total, this.t ? 400 : 1500);
-          v.background.draw(false);
-          v.grid.setMode('base', baseStops, baseMb);
+          const names = POT_LABELS.filter((_, p) => e.pots[p]).join(' + ');
+          await v.banner.show('CASH COLLECT', names, this.t ? 500 : 1500);
+          v.grid.visible = false;
+          for (const p of v.pots) p.visible = false;
+          v.cc.reset(e.frame);
+          v.cc.visible = true;
+          v.panel.start(e.pots);
+          v.panel.setSpins(cfg.ccStartSpins);
+          v.panel.visible = true;
           v.message.set('');
-          break;
-
-        case 'hnsStart':
-          await v.banner.show('HOLD & SPIN', `${e.respins} RESPINS`, this.t ? 500 : 1300);
-          locks = [...e.locks];
-          v.hns.reset(e.mbTable);
-          v.hns.visible = true;
-          v.grid.dimExcept(new Set(), 0);
-          await v.hns.lock(e.locks, this.t ? 30 : 110);
-          await this.jackpots(e.locks, e.meters);
-          respinsLeft = e.respins;
-          break;
-
-        case 'hnsRespin': {
-          // The player starts every respin.
-          await this.waitForSpin(`PRESS SPIN · ${respinsLeft} RESPIN${respinsLeft === 1 ? '' : 'S'} LEFT`);
-          v.message.set('');
-          await v.hns.respin(e.landed, e.newLocks, e.weightedCells, this.t);
-          if (e.newLocks.length) {
-            locks.push(...e.newLocks);
-            await this.jackpots(e.newLocks, e.meters);
-          }
-          respinsLeft = e.respinsLeft;
+          ccTotal = 0;
+          await v.cc.place(e.items.map((i) => ({ cell: i.cell, label: itemLabel(cfg, i) })), this.t ? 20 : 80);
+          await this.anim.wait(this.t ? 100 : 350);
+          ccTotal = await this.gather(e.moves, ccTotal, e.meters);
+          v.panel.setSpins(e.spinsLeft);
           break;
         }
 
-        case 'hnsEnd': {
-          let running = 0;
-          await v.hns.collect(locks, (amount) => { running += amount; v.message.set(`TOTAL ${money(running)}`); }, this.t);
-          if (e.grand > 0) {
-            v.meters.show(e.meters);
-            await v.banner.countUp('GRAND JACKPOT', e.grand, this.t ? 600 : 3000);
+        case 'ccSpin': {
+          const before = e.spinsLeft - e.spinsAdded + 1;
+          v.panel.setSpins(before - 1);
+          const labels = new Map(e.landed.map((i) => [i.cell, itemLabel(cfg, i)]));
+          const byId = new Map(e.landed.map((i) => [i.id, i]));
+          const lost = new Set(e.coinsLost.map((id) => byId.get(id)!.cell));
+          await v.cc.spin(e.stripSize, e.stops, labels, lost, this.t);
+
+          if (e.throwFired) {
+            await v.panel.callout('THROW!', this.t ? 300 : 700);
+            const origin = { x: DESIGN_W / 2, y: CC_Y - 40 };
+            await Promise.all(e.thrown.map(async (i, k) => {
+              await this.anim.wait(k * (this.t ? 40 : 160));
+              const c = v.cc.cellCenter(i.cell);
+              await v.particles.burst(origin, { x: GRID_X + c.x, y: CC_Y + c.y }, () => {}, { turbo: this.t, count: 8 });
+              await v.cc.place([{ cell: i.cell, label: itemLabel(cfg, i) }], 0);
+            }));
           }
-          await v.banner.countUp('HOLD & SPIN WIN', e.total, this.t ? 400 : 1600);
+
+          if (e.coinsCollected.length) {
+            await v.cc.pulse(e.coinsCollected.map((c) => c.cell), this.t ? 200 : 450);
+            ccTotal = this.addCollected(e.coinsCollected, ccTotal);
+            const spins = e.coinsCollected.reduce((a, c) => a + c.spins, 0);
+            if (spins) {
+              v.panel.setSpins(before - 1 + spins);
+              await v.panel.callout(`+${spins} SPIN${spins === 1 ? '' : 'S'}`, this.t ? 300 : 800);
+            }
+            await v.cc.collect(e.coinsCollected.map((c) => c.cell), this.t);
+          }
+          ccTotal = await this.gather(e.moves, ccTotal, e.meters);
+          v.panel.setSpins(e.spinsLeft);
+          if (ccTotal !== e.total) console.error(`Cash Collect showed ${ccTotal} but the engine has ${e.total}`);
+          await this.anim.wait(this.t ? 120 : 400);
+          break;
+        }
+
+        case 'ccEnd': {
+          this.anim.skipping = false;
+          await v.banner.countUp('CASH COLLECT WIN', e.total, this.t ? 400 : 1800);
           addWin(e.total);
           v.meters.show(e.meters);
-          v.hns.visible = false;
-          v.grid.dimExcept(new Set(Array.from({ length: 15 }, (_, i) => i)), 1);
+          v.cc.visible = false;
+          v.panel.visible = false;
+          v.grid.visible = true;
+          for (const p of v.pots) p.visible = true;
           v.message.set('');
           break;
         }
@@ -169,22 +161,50 @@ export class Presenter {
     }
   }
 
-  private async jackpots(newLocks: Lock[], meters: number[]) {
-    for (const l of newLocks) {
-      if (l.prize.kind !== 'jackpot') continue;
-      const name = this.cfg.jackpots[l.prize.jackpot].name;
-      void this.v.meters.flash(l.prize.jackpot);
-      await this.v.banner.show(`${name.toUpperCase()} JACKPOT`, money(l.amount), this.t ? 400 : 1300);
-    }
-    this.v.meters.show(meters);
+  /** Adds collected amounts to the running total; returns the new total. */
+  private addCollected(collected: CcCollect[], total: number): number {
+    for (const c of collected) for (const a of c.amounts) total += a;
+    this.v.panel.setTotal(total);
+    return total;
   }
-}
 
-function cellsOf(grid: number[], symbol: number): number[] {
-  return grid.flatMap((s, i) => (s === symbol ? [i] : []));
+  /** Animates the collector's moves: slide, collect the gems inside, grow at power-ups. */
+  private async gather(moves: CcMove[], total: number, meters: number[]): Promise<number> {
+    const { v } = this;
+    for (const m of moves) {
+      await v.cc.moveFrame(m.frame, this.t);
+      await v.cc.collect(m.collected.map((c) => c.cell), this.t);
+      total = this.addCollected(m.collected, total);
+      v.panel.setGems(m.bar);
+      await this.jackpots(m.collected, meters);
+      if (m.grow) {
+        await v.cc.growFrame(m.grow.frame, this.t);
+        if (m.grow.spinsAdded) await v.panel.callout(`+${m.grow.spinsAdded} SPINS`, this.t ? 300 : 900);
+      }
+    }
+    return total;
+  }
+
+  /** Shows a banner for each jackpot among the collected prizes. */
+  private async jackpots(collected: CcCollect[], meters: number[]) {
+    const { v, cfg } = this;
+    for (const c of collected) {
+      const item = this.items.get(c.id);
+      if (!item) continue;
+      for (let i = 0; i < item.prizes.length; i++) {
+        const p = item.prizes[i];
+        if (p.kind !== 'jackpot') continue;
+        void v.meters.flash(p.jackpot);
+        await v.banner.show(`${cfg.jackpots[p.jackpot].name.toUpperCase()} JACKPOT`, money(c.amounts[i]), this.t ? 400 : 1300);
+      }
+    }
+    v.meters.show(meters);
+  }
+
+  /** Items of the round being presented, by id. */
+  private readonly items = new Map<number, CcItem>();
 }
 
 function bigWinTitle(x: number): string {
   return x >= 100 ? 'MEGA WIN' : x >= 50 ? 'SUPER WIN' : 'BIG WIN';
 }
-

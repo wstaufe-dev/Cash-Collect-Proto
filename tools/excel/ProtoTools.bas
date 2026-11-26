@@ -1,8 +1,8 @@
 Attribute VB_Name = "ProtoTools"
-' Claude-Proto Excel tools. The source of truth for this module is
+' Cash-Collect-Proto Excel tools. The source of truth for this module is
 ' tools/excel/ProtoTools.bas in the repository; re-import it after changes.
 '
-'   ExportMathConfig      saves the workbook, then writes math\proto_v2.config.json
+'   ExportMathConfig      saves the workbook, then writes math\cashcollect.config.json
 '   ImportSimResults      loads reports\sim-latest.txt into the "Sim Results" tab
 '   ImportSimResultsFile  same, from a report file you pick
 '   InstallToolButtons    (one time) creates the "Tools" tab with buttons
@@ -10,7 +10,7 @@ Option Explicit
 
 Private Const RESULTS_SHEET As String = "Sim Results"
 Private Const TOOLS_SHEET As String = "Tools"
-Private Const CONFIG_OUT As String = "math\proto_v2.config.json"
+Private Const CONFIG_OUT As String = "math\cashcollect.config.json"
 Private Const LATEST_REPORT As String = "reports\sim-latest.txt"
 
 ' ---------- Export ----------
@@ -162,11 +162,11 @@ Public Sub InstallToolButtons()
     End If
     If ws.Buttons.Count > 0 Then ws.Buttons.Delete
     ws.Cells.Clear
-    ws.Range("A1").Value = "Claude-Proto tools"
+    ws.Range("A1").Value = "Cash-Collect-Proto tools"
     ws.Range("A1").Font.Bold = True
     ws.Range("A1").Font.Size = 14
     AddButton ws, 3, "Export Math Config", "ExportMathConfig", _
-        "Saves this workbook and writes math\proto_v2.config.json. A running prototype reloads by itself."
+        "Saves this workbook and writes math\cashcollect.config.json. A running prototype reloads by itself."
     AddButton ws, 6, "Import Sim Results", "ImportSimResults", _
         "Loads the latest simulation (reports\sim-latest.txt) into the Sim Results tab."
     AddButton ws, 9, "Import Other Results...", "ImportSimResultsFile", _
@@ -198,7 +198,7 @@ Private Function RepoRoot() As String
     RepoRoot = CreateObject("Scripting.FileSystemObject").GetParentFolderName(wbDir)
     If Dir(RepoRoot & "\package.json") = "" Then
         MsgBox "This workbook must be in the project's math folder (couldn't find package.json in " & RepoRoot & ").", _
-               vbExclamation, "Claude-Proto tools"
+               vbExclamation, "Cash-Collect-Proto tools"
         RepoRoot = ""
     End If
 End Function
@@ -226,8 +226,8 @@ Private Function LocalPath(ByVal p As String) As String
         End If
     Next i
     MsgBox "Couldn't find the local folder for this OneDrive file:" & vbCrLf & p & vbCrLf & vbCrLf & _
-           "Move the project folder out of OneDrive (for example to C:\work\Claude-Proto) and try again.", _
-           vbExclamation, "Claude-Proto tools"
+           "Move the project folder out of OneDrive (for example to C:\work\Cash-Collect-Proto) and try again.", _
+           vbExclamation, "Cash-Collect-Proto tools"
     LocalPath = ""
 End Function
 
