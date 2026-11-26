@@ -1,11 +1,11 @@
 /** The 5 × 3 reel window: reels, win highlights, anticipation glow. */
 import { Container, Graphics } from 'pixi.js';
-import type { GameConfig, LineWin, MbLanding, MbPrize, WeightedTable } from '../../../src/engine/index.ts';
+import type { GameConfig, GemLanding, LineWin } from '../../../src/engine/index.ts';
 import type { SymbolArt } from '../art/symbols.ts';
 import { C, CELL_H, CELL_W, GRID_H, GRID_W, REELS, ROWS } from '../art/theme.ts';
 import { easeInOutSine, type Anim } from './anim.ts';
-import { cosmeticLabel, prizeLabel } from './coins.ts';
-import { ReelView, type CoinLabel, type ReelArt } from './ReelView.ts';
+import { cosmeticGem, gemLabel } from './coins.ts';
+import { ReelView, type ItemLabel, type ReelArt } from './ReelView.ts';
 
 export class GridView extends Container {
   readonly reels: ReelView[] = [];
@@ -13,20 +13,17 @@ export class GridView extends Container {
   private readonly glow = new Graphics();
   private readonly lineLayer = new Graphics();
   private stops: number[];
-  /** MB table used for cosmetic values on coins that scroll past. */
-  private prizeTable: WeightedTable<MbPrize>;
 
   constructor(private readonly cfg: GameConfig, private readonly art: SymbolArt, private readonly anim: Anim) {
     super();
     this.stops = cfg.baseReels.map(() => 0);
-    this.drawBack(false);
+    this.drawBack();
     this.addChild(this.back, this.glow);
-    this.prizeTable = cfg.mbTables[0].prizes;
     const reelArt: ReelArt = {
       symbol: (s) => art.symbol(cfg.symbols[s]),
-      isMoney: (s) => s === cfg.money,
-      coin: (l) => art.coinFor(l),
-      randomLabel: () => cosmeticLabel(cfg, this.prizeTable),
+      isMoney: (s) => s === cfg.gem,
+      coin: (l) => art.item(l),
+      randomLabel: () => cosmeticGem(cfg),
     };
     for (let r = 0; r < REELS; r++) {
       const reel = new ReelView(cfg.baseReels[r], reelArt, anim);
@@ -39,57 +36,33 @@ export class GridView extends Container {
     this.addChild(this.lineLayer);
   }
 
-  drawBack(free: boolean) {
+  drawBack() {
     const g = this.back.clear();
     g.roundRect(-14, -14, GRID_W + 28, GRID_H + 28, 18).fill(C.goldDark)
-      .roundRect(-10, -10, GRID_W + 20, GRID_H + 20, 16).fill(free ? C.cellBgFree : C.cellBg)
+      .roundRect(-10, -10, GRID_W + 20, GRID_H + 20, 16).fill(C.cellBg)
       .roundRect(-14, -14, GRID_W + 28, GRID_H + 28, 18).stroke({ width: 3, color: C.gold });
     for (let r = 1; r < REELS; r++) g.moveTo(r * CELL_W, 0).lineTo(r * CELL_W, GRID_H).stroke({ width: 1, color: C.goldDark, alpha: 0.5 });
   }
 
-  /** Which MB table the current round uses (for cosmetic coin values). */
-  setMbTable(index: number) {
-    this.prizeTable = this.cfg.mbTables[index].prizes;
-  }
-
-  private toLabel(p: MbPrize): CoinLabel {
-    return prizeLabel(this.cfg, p);
-  }
-
-  /** Coin labels for each reel's three visible rows (null where there is no MB). */
-  private landedLabels(mbPrizes: MbLanding[]): (CoinLabel | null)[][] {
-    const out = this.reels.map(() => new Array<CoinLabel | null>(ROWS).fill(null));
-    for (const m of mbPrizes) out[Math.floor(m.cell / ROWS)][m.cell % ROWS] = this.toLabel(m.prize);
+  /** Gem labels for each reel's three visible rows (null where there is no gem). */
+  private landedLabels(gems: GemLanding[]): (ItemLabel | null)[][] {
+    const out = this.reels.map(() => new Array<ItemLabel | null>(ROWS).fill(null));
+    for (const g of gems) out[Math.floor(g.cell / ROWS)][g.cell % ROWS] = gemLabel(this.cfg, g);
     return out;
-  }
-
-
-  setMode(mode: 'base' | 'free', stops = this.stops, mbPrizes: MbLanding[] = []) {
-    const strips = mode === 'base' ? this.cfg.baseReels : this.cfg.fgReels;
-    const labels = this.landedLabels(mbPrizes);
-    this.reels.forEach((reel, r) => reel.setStrip(strips[r], stops[r] % strips[r].length, labels[r]));
-    this.stops = stops.slice();
-    this.drawBack(mode === 'free');
   }
 
   spriteAt(cell: number): Container {
     return this.reels[Math.floor(cell / ROWS)].spriteAt(cell % ROWS);
   }
 
-  /** Spin all reels to `stops`. Adds anticipation when the scatter could still trigger. */
-  async spin(stops: number[], grid: number[], mbPrizes: MbLanding[], turbo: boolean, onReelStop?: (reel: number) => void) {
+  /** Spin all reels to `stops`. When the collector lands on reel 1, the other reels glow while they finish. */
+  async spin(stops: number[], gems: GemLanding[], collector: boolean, turbo: boolean, onReelStop?: (reel: number) => void) {
     this.clearWins();
-    const labels = this.landedLabels(mbPrizes);
-    const need = this.cfg.fgTriggerCount;
-    const scatterBefore = (reel: number) => {
-      let n = 0;
-      for (let r = 0; r < reel; r++) for (let row = 0; row < ROWS; row++) if (grid[r * ROWS + row] === this.cfg.scatter) n++;
-      return n;
-    };
+    const labels = this.landedLabels(gems);
     let extra = 0;
     const spins = this.reels.map((reel, r) => {
-      const anticipate = !turbo && scatterBefore(r) >= need - 1;
-      if (anticipate) extra += 22;
+      const anticipate = !turbo && collector && r > 0 && !gems.some((g) => Math.floor(g.cell / ROWS) < r);
+      if (anticipate) extra += 14;
       const distance = (turbo ? 6 : 12) + r * (turbo ? 2 : 5) + extra;
       return reel.spinTo(stops[r], labels[r], r * (turbo ? 20 : 70), distance, anticipate ? () => this.showGlow(r) : undefined)
         .then(() => onReelStop?.(r));
@@ -99,8 +72,8 @@ export class GridView extends Container {
     this.stops = stops.slice();
   }
 
-  snapTo(stops: number[], mbPrizes?: MbLanding[]) {
-    const labels = mbPrizes ? this.landedLabels(mbPrizes) : null;
+  snapTo(stops: number[], gems?: GemLanding[]) {
+    const labels = gems ? this.landedLabels(gems) : null;
     this.reels.forEach((reel, r) => reel.snap(stops[r], labels?.[r]));
     this.stops = stops.slice();
     this.glow.clear();
@@ -146,7 +119,7 @@ export class GridView extends Container {
     this.lineLayer.clear();
   }
 
-  /** Dims every cell except `keep` (used when entering Hold & Spin). */
+  /** Dims every cell except `keep`. */
   dimExcept(keep: Set<number>, alpha: number) {
     for (let c = 0; c < REELS * ROWS; c++) this.spriteAt(c).alpha = keep.has(c) ? 1 : alpha;
   }

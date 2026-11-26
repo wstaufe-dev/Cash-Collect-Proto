@@ -2,19 +2,18 @@
  * One reel column. It scrolls the real strip and stops exactly on the stop
  * the engine chose: the presentation never picks outcomes itself.
  *
- * Money balls show their value, using pre-rendered coin textures. Landed MBs
- * show the value the engine drew; MBs that only scroll past show a cosmetic
- * value drawn (with replacement) from the round's MB table.
+ * Gems and coins show their values, using pre-rendered textures. Landed ones
+ * show what the engine drew; ones that only scroll past show cosmetic values.
  *
- * Used for the 5 × 3 reels (3 visible rows) and for each Hold & Spin
- * position (1 visible row, with non-MB symbols dimmed).
+ * Used for the 5 × 3 reels (3 visible rows) and for each Cash Collect cell
+ * (1 visible row).
  */
 import { BlurFilter, Container, Sprite, type Texture } from 'pixi.js';
-import type { CoinLabel } from '../art/symbols.ts';
+import type { ItemLabel } from '../art/symbols.ts';
 import { CELL_H, CELL_W, ROWS } from '../art/theme.ts';
 import { easeInCubic, easeOutBack, linear, type Anim } from './anim.ts';
 
-export type { CoinLabel };
+export type { ItemLabel };
 
 const SPEED = 30; // symbols per second at full speed
 const SPIN_BLUR = 4; // light enough that coin values stay readable while spinning
@@ -22,15 +21,15 @@ const SPIN_BLUR = 4; // light enough that coin values stay readable while spinni
 export interface ReelArt {
   symbol(id: number): Texture;
   isMoney(id: number): boolean;
-  coin(label: CoinLabel): Texture;
-  /** A cosmetic label for an MB that scrolls past (not an outcome). */
-  randomLabel(): CoinLabel;
+  coin(label: ItemLabel): Texture;
+  /** A cosmetic label for a gem or coin (strip symbol `sym`) that scrolls past (not an outcome). */
+  randomLabel(sym: number): ItemLabel;
 }
 
 export interface ReelOptions {
-  /** Visible rows (3 for the main reels, 1 for a Hold & Spin position). */
+  /** Visible rows (3 for the main reels, 1 for a Cash Collect cell). */
   rows?: number;
-  /** Alpha for non-MB symbols (1 = normal). Hold & Spin dims them heavily. */
+  /** Alpha for symbols that are not gems or coins (1 = normal). */
   nonMoneyAlpha?: number;
 }
 
@@ -42,7 +41,7 @@ export class ReelView extends Container {
   private readonly cells: Sprite[] = [];
   private readonly blur = new BlurFilter({ strengthX: 0, strengthY: 0, quality: 2 });
   /** Labels by strip index: engine values for the landed window, cosmetic ones elsewhere. */
-  private labels = new Map<number, CoinLabel>();
+  private labels = new Map<number, ItemLabel>();
 
   constructor(strip: number[], private readonly art: ReelArt, private readonly anim: Anim, opts: ReelOptions = {}) {
     super();
@@ -61,7 +60,7 @@ export class ReelView extends Container {
   }
 
   /** Switch strip (base ↔ free games) showing `stop`. */
-  setStrip(strip: number[], stop: number, landed?: (CoinLabel | null)[]) {
+  setStrip(strip: number[], stop: number, landed?: (ItemLabel | null)[]) {
     this.strip = strip;
     this.pos = stop;
     this.labels.clear();
@@ -74,13 +73,13 @@ export class ReelView extends Container {
     return this.cells[row + 1];
   }
 
-  private setLanded(stop: number, landed: (CoinLabel | null)[]) {
+  private setLanded(stop: number, landed: (ItemLabel | null)[]) {
     landed.forEach((l, row) => { if (l) this.labels.set((stop + row) % this.strip.length, l); });
   }
 
-  private labelFor(idx: number): CoinLabel {
+  private labelFor(idx: number): ItemLabel {
     let l = this.labels.get(idx);
-    if (!l) { l = this.art.randomLabel(); this.labels.set(idx, l); }
+    if (!l) { l = this.art.randomLabel(this.strip[idx]); this.labels.set(idx, l); }
     return l;
   }
 
@@ -108,7 +107,7 @@ export class ReelView extends Container {
    * Spin and land on `stop`, whose visible rows show `landed` labels (engine
    * values for MBs, null elsewhere). `distance` is how many symbols pass at full speed.
    */
-  async spinTo(stop: number, landed: (CoinLabel | null)[], delayMs: number, distance: number, isAnticipating?: () => void) {
+  async spinTo(stop: number, landed: (ItemLabel | null)[], delayMs: number, distance: number, isAnticipating?: () => void) {
     await this.anim.wait(delayMs);
     // Wind up: nudge upward, then drop away.
     const p0 = this.pos;
@@ -130,7 +129,7 @@ export class ReelView extends Container {
   }
 
   /** Immediately show `stop`. */
-  snap(stop: number, landed?: (CoinLabel | null)[]) {
+  snap(stop: number, landed?: (ItemLabel | null)[]) {
     this.pos = stop;
     this.blur.strengthY = 0;
     if (landed) { this.labels.clear(); this.setLanded(stop, landed); }

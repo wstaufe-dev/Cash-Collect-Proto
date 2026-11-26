@@ -9,31 +9,36 @@
 import { Assets, Container, FillGradient, Graphics, Sprite, Text, Texture, type Renderer } from 'pixi.js';
 import { C, CELL_H, CELL_W, FONT_CN, FONT_TITLE } from './theme.ts';
 
-/** What a money ball shows: a credit value, or a jackpot name. */
-export type CoinLabel = { credits: number } | { jackpot: string };
+/** One prize as shown on a gem or coin: credits, a jackpot name, or spins. */
+export type CoinLabel = { credits: number } | { jackpot: string } | { spins: number };
+
+/**
+ * A gem or coin as drawn: base game gems carry a colour (0 Green, 1 Blue,
+ * 2 Red, 3 Tri); bonus gems have none (white diamond). Two prizes = a split double.
+ */
+export interface ItemLabel {
+  kind: 'gem' | 'coin';
+  color?: number;
+  prizes: CoinLabel[];
+}
 
 export interface SymbolArt {
-  /** Texture for a reel symbol by name (M1…F5, WW, SC1, MB). */
+  /** Texture for a reel symbol by name (M1…F5, WW, CL). */
   symbol(name: string): Texture;
-  /** Money-ball coin face (the value is drawn on top as text). */
-  coin: Texture;
-  /** Plain coin face that carries a credit value in Hold & Spin. */
-  valueCoin: Texture;
-  /** Coin plate for a jackpot MB (Mini/Minor/Major). */
-  jackpotCoin(name: string): Texture;
-  /** Empty Hold & Spin position. */
+  /** Empty Cash Collect cell. */
   emptyCell: Texture;
-  /** Coin with its value baked in (cached; pre-render known values with prebake). */
-  coinFor(label: CoinLabel): Texture;
-  /** Pre-renders coins for these credit values so spinning reels never render text. */
-  prebake(creditValues: number[]): void;
+  /** A gem or coin with its values baked in (cached). */
+  item(label: ItemLabel): Texture;
+  /** Pre-renders single items so spinning cells never render text. */
+  prebake(labels: ItemLabel[]): void;
 }
 
 interface Manifest {
   symbols?: Record<string, string>;
+  /** Plain coin face (the value is drawn on top). */
   coin?: string;
-  valueCoin?: string;
-  jackpotCoins?: Record<string, string>;
+  /** Plain gem faces by colour name (Green, Blue, Red, Tri, Diamond); the value is drawn on top. */
+  gems?: Record<string, string>;
   emptyCell?: string;
 }
 
@@ -116,25 +121,71 @@ function wild(): Container {
   return c;
 }
 
-function scatter(): Container {
-  // Red envelope
+/** The collector: a jade medallion with 聚 ("gather"). Reel 1 only. */
+function collector(): Container {
   const c = new Container();
-  const x = W * 0.22, y = 8, w = W * 0.56, h = H - 16;
+  const cx = W / 2, cy = H / 2 - 6;
   const g = new Graphics()
-    .roundRect(x, y, w, h, 10).fill(vgrad([[0, 0xe63a3a], [1, 0x8e0f17]]))
-    .roundRect(x, y, w, h, 10).stroke({ width: 3, color: C.gold })
-    .moveTo(x, y + 10).quadraticCurveTo(W / 2, y + h * 0.5, x + w, y + 10).stroke({ width: 3, color: C.gold })
-    .circle(W / 2, y + h * 0.42, 15).fill(vgrad([[0, C.goldLight], [1, C.goldDark]]))
-    .circle(W / 2, y + h * 0.42, 15).stroke({ width: 2, color: C.ink });
-  const fu = center(goldText('福', 20, FONT_CN, '700'), W / 2, y + h * 0.42 + 1);
-  fu.style.stroke = { color: C.ink, width: 2 };
-  c.addChild(g, fu, center(goldText('BONUS', 19), W / 2, y + h - 22));
+    .circle(cx, cy, 46).fill({ color: 0x000000, alpha: 0.35 })
+    .circle(cx, cy, 44).fill(rgrad([[0, 0x9effd6], [0.5, C.jade], [1, 0x07402e]]))
+    .circle(cx, cy, 44).stroke({ width: 5, color: C.gold })
+    .circle(cx, cy, 36).stroke({ width: 1.5, color: C.goldLight, alpha: 0.7 });
+  const plate = new Graphics().roundRect(16, H - 30, W - 32, 24, 8).fill(vgrad([[0, 0xe5333d], [1, C.redDark]]))
+    .roundRect(16, H - 30, W - 32, 24, 8).stroke({ width: 2, color: C.gold });
+  const label = center(goldText('COLLECT', 17), W / 2, H - 18);
+  c.addChild(g, center(goldText('聚', 50, FONT_CN, '700'), cx, cy + 2), plate, label);
   return c;
 }
 
-function coin(): Container {
-  // Gold coin face with a dark centre, no hole, so a value reads cleanly on top of it.
-  return valueCoin();
+const GEM_COLORS: [number, number, number][] = [
+  [0xb9ffd8, 0x2fd17a, 0x0a5a30], // Green
+  [0xcfe6ff, 0x3f8cff, 0x0f2f7a], // Blue
+  [0xffd0d0, 0xff3f4a, 0x7a0a12], // Red
+];
+const DIAMOND: [number, number, number] = [0xffffff, 0xa8ecff, 0x2a7f9e];
+
+/** A faceted gem. Colour 0–2, 3 = tri-colour, undefined = white bonus diamond. */
+function gem(color?: number): Container {
+  const c = new Container();
+  const cx = W / 2, top = 14, girdle = 42, bottom = H - 10, half = 54, table = 26;
+  const outline = [cx - table, top, cx + table, top, cx + half, girdle, cx, bottom, cx - half, girdle];
+  const g = new Graphics();
+  g.poly(outline).fill({ color: 0x000000, alpha: 0.35 });
+  const fill = (cols: [number, number, number]) => vgrad([[0, cols[0]], [0.45, cols[1]], [1, cols[2]]]);
+  if (color === 3) {
+    // Tri: three vertical bands of the pot colours.
+    const bands = [[cx - half, cx - half / 3], [cx - half / 3, cx + half / 3], [cx + half / 3, cx + half]];
+    bands.forEach(([x0, x1], i) => {
+      const m = new Graphics().rect(x0, 0, x1 - x0, H).fill(0xffffff);
+      const band = new Graphics().poly(outline).fill(fill(GEM_COLORS[i]));
+      band.mask = m;
+      c.addChild(m, band);
+    });
+  } else {
+    g.poly(outline).fill(fill(color === undefined ? DIAMOND : GEM_COLORS[color]));
+  }
+  const facets = new Graphics()
+    .moveTo(cx - half, girdle).lineTo(cx + half, girdle)
+    .moveTo(cx - table, top).lineTo(cx - table / 2, girdle).lineTo(cx, bottom)
+    .moveTo(cx + table, top).lineTo(cx + table / 2, girdle).lineTo(cx, bottom)
+    .moveTo(cx - table / 2, girdle).lineTo(cx, top).lineTo(cx + table / 2, girdle)
+    .stroke({ width: 1.5, color: 0xffffff, alpha: 0.45 })
+    .poly(outline).stroke({ width: 3, color: color === undefined ? 0xe8fbff : C.goldLight, alpha: 0.95 });
+  c.addChildAt(g, 0);
+  c.addChild(facets);
+  return c;
+}
+
+/** Jade coin for a spin coin (More Spins). */
+function spinCoin(): Container {
+  const c = new Container();
+  const r = 50;
+  c.addChild(new Graphics()
+    .circle(W / 2, H / 2, r + 2).fill({ color: 0x000000, alpha: 0.35 })
+    .circle(W / 2, H / 2, r).fill(rgrad([[0, 0xb6ffe0], [0.55, C.jade], [1, 0x07402e]]))
+    .circle(W / 2, H / 2, r).stroke({ width: 3, color: C.gold })
+    .circle(W / 2, H / 2, r - 7).stroke({ width: 2, color: C.goldLight, alpha: 0.7 }));
+  return c;
 }
 
 function valueCoin(): Container {
@@ -147,21 +198,6 @@ function valueCoin(): Container {
     .circle(W / 2, H / 2, r).stroke({ width: 3, color: 0x6b4510 })
     .circle(W / 2, H / 2, r - 7).stroke({ width: 2, color: 0x8a5a14, alpha: 0.8 })
     .circle(W / 2, H / 2, r - 12).fill({ color: C.redDark, alpha: 0.85 }));
-  return c;
-}
-
-function jackpotCoin(name: string): Container {
-  const colors: Record<string, [number, number]> = {
-    Mini: [0x3fd0a0, 0x0d5a42], Minor: [0x58a8ff, 0x123d7a], Major: [0xff6a5a, 0x7a0d12], Grand: [0xffe27a, 0x8a5a10],
-  };
-  const [a, b] = colors[name] ?? [0xffffff, 0x444444];
-  const c = new Container();
-  const r = 50;
-  const g = new Graphics()
-    .circle(W / 2, H / 2, r).fill(rgrad([[0, 0xffffff], [0.35, a], [1, b]]))
-    .circle(W / 2, H / 2, r).stroke({ width: 4, color: C.gold })
-    .circle(W / 2, H / 2, r - 8).stroke({ width: 1.5, color: C.goldLight, alpha: 0.7 });
-  c.addChild(g, center(goldText(name.toUpperCase(), name.length > 4 ? 21 : 24), W / 2, H / 2));
   return c;
 }
 
@@ -189,13 +225,13 @@ const PROCEDURAL: Record<string, () => Container> = {
   F4: () => rank('J', 0xc77dff),
   F5: () => rank('10', 0xffb347),
   WW: wild,
-  SC1: scatter,
-  MB: coin,
+  CL: collector,
+  MB: () => gem(0),
 };
 
 export async function createSymbolArt(renderer: Renderer): Promise<SymbolArt> {
   await document.fonts.ready;
-  await Promise.all([document.fonts.load(`40px ${FONT_CN}`, '福禄寿喜'), document.fonts.load(`900 40px ${FONT_TITLE}`)]).catch(() => {});
+  await Promise.all([document.fonts.load(`40px ${FONT_CN}`, '福禄寿喜聚'), document.fonts.load(`900 40px ${FONT_TITLE}`)]).catch(() => {});
 
   let manifest: Manifest = {};
   try {
@@ -213,38 +249,72 @@ export async function createSymbolArt(renderer: Renderer): Promise<SymbolArt> {
 
   const symbols: Record<string, Texture> = {};
   for (const [name, make] of Object.entries(PROCEDURAL)) symbols[name] = await load(manifest.symbols?.[name], make);
-  const coinTex = await load(manifest.coin, coin);
-  const valueTex = await load(manifest.valueCoin, valueCoin);
-  const jackpots: Record<string, Texture> = {};
-  for (const n of ['Mini', 'Minor', 'Major', 'Grand']) jackpots[n] = await load(manifest.jackpotCoins?.[n], () => jackpotCoin(n));
+  const coinTex = await load(manifest.coin, valueCoin);
+  const spinTex = await load(undefined, spinCoin);
+  const gemNames = ['Green', 'Blue', 'Red', 'Tri', 'Diamond'];
+  const gemTex = await Promise.all(gemNames.map((n, i) => load(manifest.gems?.[n], () => gem(i < 4 ? i : undefined))));
   const empty = await load(manifest.emptyCell, emptyCell);
-  const valued = new Map<number, Texture>();
+  const cache = new Map<string, Texture>();
 
   return {
     symbol: (name) => symbols[name] ?? Texture.WHITE,
-    coin: coinTex,
-    valueCoin: valueTex,
-    jackpotCoin: (name) => jackpots[name] ?? coinTex,
     emptyCell: empty,
-    coinFor,
-    prebake: (values) => values.forEach((v) => coinFor({ credits: v })),
+    item,
+    prebake: (labels) => labels.forEach(item),
   };
 
-  function coinFor(label: CoinLabel): Texture {
-    if ('jackpot' in label) return jackpots[label.jackpot] ?? coinTex;
-    let tex = valued.get(label.credits);
-    if (!tex) {
-      const c = new Container();
-      const t = new Text({
-        text: label.credits.toLocaleString('en-US'),
-        style: { fontFamily: FONT_TITLE, fontSize: label.credits >= 1000 ? 24 : 28, fontWeight: '900', fill: C.cream, stroke: { color: C.ink, width: 5, join: 'round' }, padding: 8 },
-      });
-      t.anchor.set(0.5);
-      t.position.set(W / 2, H / 2 + 2);
-      c.addChild(new Sprite(valueTex), t);
-      tex = bakeFixed(bake, c);
-      valued.set(label.credits, tex);
+  function face(label: ItemLabel, p: CoinLabel): Texture {
+    if (label.kind === 'gem') return gemTex[label.color ?? 4];
+    return 'spins' in p ? spinTex : coinTex;
+  }
+
+  function valueText(p: CoinLabel): Text {
+    const text = 'credits' in p ? p.credits.toLocaleString('en-US') : 'jackpot' in p ? p.jackpot.toUpperCase() : `+${p.spins}`;
+    const size = 'spins' in p ? 40 : 'jackpot' in p ? (p.jackpot.length > 4 ? 19 : 22) : p.credits >= 1000 ? 24 : 28;
+    const t = 'jackpot' in p ? goldText(text, size) : new Text({
+      text, style: { fontFamily: FONT_TITLE, fontSize: size, fontWeight: '900', fill: C.cream, stroke: { color: C.ink, width: 5, join: 'round' }, padding: 8 },
+    });
+    t.anchor.set(0.5);
+    return t;
+  }
+
+  /** One prize on its face, cell-sized. */
+  function single(label: ItemLabel, p: CoinLabel): Container {
+    const c = new Container();
+    const t = valueText(p);
+    t.position.set(W / 2, label.kind === 'gem' ? H / 2 - 4 : H / 2 + 2);
+    c.addChild(new Sprite(face(label, p)), t);
+    if ('spins' in p) {
+      const sub = new Text({ text: 'SPINS', style: { fontFamily: FONT_TITLE, fontSize: 13, fontWeight: '900', fill: C.goldLight, stroke: { color: C.ink, width: 3 }, padding: 4 } });
+      sub.anchor.set(0.5);
+      sub.position.set(W / 2, H / 2 + 28);
+      c.addChild(sub);
     }
+    return c;
+  }
+
+  function item(label: ItemLabel): Texture {
+    const key = JSON.stringify(label);
+    let tex = cache.get(key);
+    if (tex) return tex;
+    const c = new Container();
+    if (label.prizes.length === 1) {
+      c.addChild(single(label, label.prizes[0]));
+    } else {
+      // A split double: two smaller items side by side.
+      label.prizes.forEach((p, i) => {
+        const s = single(label, p);
+        s.scale.set(0.62);
+        s.position.set(i === 0 ? -6 : W * 0.38 + 6, H * 0.19);
+        c.addChild(s);
+      });
+      const x2 = new Text({ text: '×2', style: { fontFamily: FONT_TITLE, fontSize: 18, fontWeight: '900', fill: C.goldLight, stroke: { color: C.ink, width: 4 }, padding: 4 } });
+      x2.anchor.set(0.5, 0);
+      x2.position.set(W / 2, 2);
+      c.addChild(x2);
+    }
+    tex = bakeFixed(bake, c);
+    cache.set(key, tex);
     return tex;
   }
 }

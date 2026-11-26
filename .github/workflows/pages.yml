@@ -4,7 +4,7 @@ name: Deploy game to GitHub Pages
 
 on:
   push:
-    branches: [main, ccr-6f94f30c-fsyar0]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

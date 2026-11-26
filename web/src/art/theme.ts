@@ -11,9 +11,24 @@ export const GRID_H = CELL_H * ROWS;
 export const GRID_X = (DESIGN_W - GRID_W) / 2;
 export const GRID_Y = 784;
 
-/** The collection pot sits just above the reels, below open space under the meters. */
-export const POT_X = DESIGN_W / 2;
-export const POT_Y = 668;
+/** Cash Collect grid: 5 × 5 cells, its bottom three rows over the reels. */
+export const CC_N = 5;
+export const CC_Y = GRID_Y - (CC_N - ROWS) * CELL_H;
+/** Panel above the Cash Collect grid (modifiers, power-up bar, spins, total). */
+export const CC_PANEL_Y = 268;
+
+/** Gem colours (light, mid, dark): Green, Blue, Red. */
+export const GEM_PALETTE: [number, number, number][] = [
+  [0xb9ffd8, 0x2fd17a, 0x0a5a30],
+  [0xcfe6ff, 0x3f8cff, 0x0f2f7a],
+  [0xffd0d0, 0xff3f4a, 0x7a0a12],
+];
+/** The three pots sit just above the reels, one per gem colour. */
+export const POT_Y = 642;
+export const POT_XS = [DESIGN_W / 2 - 220, DESIGN_W / 2, DESIGN_W / 2 + 220];
+export const POT_SCALE = 0.55;
+/** Pot labels, by pot index. */
+export const POT_LABELS = ['MORE SPINS', 'DOUBLES', 'THROW'];
 
 export const C = {
   bgTop: 0x5a0f12,

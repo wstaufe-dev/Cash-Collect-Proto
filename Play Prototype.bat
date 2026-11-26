@@ -1,6 +1,6 @@
 @echo off
-rem Claude-Proto: starts the game locally and opens it in your browser.
-title Claude-Proto - Prototype (close this window to stop)
+rem Cash-Collect-Proto: starts the game locally and opens it in your browser.
+title Cash-Collect-Proto - Prototype (close this window to stop)
 cd /d "%~dp0"
 rem --- Check Node.js is installed and new enough (Vite 8 needs 20.19+ or 22.12+) ---
 where node >nul 2>nul

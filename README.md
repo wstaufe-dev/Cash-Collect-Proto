@@ -1,12 +1,13 @@
-# Claude-Proto
+# Cash-Collect-Proto
 
-A slot prototype built on a shared math engine. The playable game (PixiJS) and the Monte Carlo simulator both call the same presentation-free
+A Cash Collect slot prototype built on a shared math engine (a separate package from the Golden Fortune prototype; based on its template). The playable game (PixiJS) and the Monte Carlo simulator both call the same presentation-free
 engine, so a reported return can't drift from what the player sees.
 
 ```
-math/Proto_v2.xlsx            math workbook (source of truth for data)
-math/proto_v2.config.json     raw export of the workbook (generated, committed)
+math/CashCollect.xlsx            math workbook (source of truth for data)
+math/cashcollect.config.json     raw export of the workbook (generated, committed)
 docs/RULES.md                 game rules the engine implements
+docs/research/                research notes and the original design draft
 tools/export-config.ts        Excel → JSON exporter
 web/                          PixiJS game (presentation adapter over the shared engine)
 src/engine/                   shared engine: config loader, RNG, evaluation, round transaction
@@ -26,8 +27,9 @@ npm run dev                 # play at http://localhost:5173 (Space = spin/skip, 
 npm run build               # static build in dist/
 ```
 
-The simulator prints return by source, with exact base-game figures alongside
-for comparison, plus trigger frequencies, Hold & Spin statistics, volatility
+**The math is placeholder** until the designer's numbers arrive (about 96%
+RTP, Cash Collect about 1 in 78). The simulator prints return by source, with exact base-game figures alongside
+for comparison, plus trigger and pot frequencies (with exact figures), Cash Collect statistics, volatility
 and the win distribution. It writes the full report to `reports/` (ignored by
 git). Results are reproducible for a given `(seed, workers, rounds)`. It also
 writes the same report as tab-delimited text (`reports/sim-….txt`, copied to
@@ -48,7 +50,7 @@ Buttons on the workbook's **Tools** tab:
 
 | Button | What it does |
 |---|---|
-| Export Math Config | Saves the workbook and writes `math/proto_v2.config.json`. A running prototype reloads by itself. |
+| Export Math Config | Saves the workbook and writes `math/cashcollect.config.json`. A running prototype reloads by itself. |
 | Import Sim Results | Loads `reports/sim-latest.txt` into the **Sim Results** tab. |
 | Import Other Results… | Loads an older report you pick from `reports/`. |
 
@@ -61,7 +63,7 @@ Typical loop: edit the math → **Export Math Config** → `Run Simulation.bat` 
 2. **Before extracting a downloaded zip**, right-click it → Properties →
    tick **Unblock** → OK. Otherwise Windows warns about the `.bat` files and
    Excel blocks the macros.
-3. Prefer a folder outside OneDrive (e.g. `C:\work\Claude-Proto`). OneDrive
+3. Prefer a folder outside OneDrive (e.g. `C:\work\Cash-Collect-Proto`). OneDrive
    slows down `npm install` and can lock files.
 4. Double-click `Setup.bat`.
 
@@ -72,21 +74,21 @@ reviewed in git.
 
 **Automatic:** close Excel and double-click `Install Excel Tools.bat`. It
 opens the workbook in a hidden Excel, imports the macros, adds the **Tools**
-and **Sim Results** tabs, and saves `math/Proto_v2.xlsm`. It needs Excel's
+and **Sim Results** tabs, and saves `math/CashCollect.xlsm`. It needs Excel's
 "Trust access to the VBA project object model" setting; if that is off, it
 offers to turn it on only while it runs. Run it again after `ProtoTools.bas`
 changes to refresh the macros in the `.xlsm`. Then do step 5 below.
 
 **By hand:**
 
-1. Open `math/Proto_v2.xlsx` in Excel.
+1. Open `math/CashCollect.xlsx` in Excel.
 2. Press **Alt+F11** to open the VBA editor → **File → Import File…** →
    choose `tools\excel\ProtoTools.bas`. Close the VBA editor.
 3. Press **Alt+F8**, choose **InstallToolButtons**, click **Run**. This adds
    the **Tools** tab with the buttons.
 4. **File → Save As** → type **Excel Macro-Enabled Workbook (*.xlsm)** →
-   save as `math/Proto_v2.xlsm`.
-5. Commit `Proto_v2.xlsm` and delete `Proto_v2.xlsx`, so there's one
+   save as `math/CashCollect.xlsm`.
+5. Commit `CashCollect.xlsm` and delete `CashCollect.xlsx`, so there's one
    workbook. The exporter uses the `.xlsm` whenever it exists.
 
 If Excel shows "Microsoft has blocked macros", unblock the file (step 2 of
@@ -101,8 +103,8 @@ be in any order.
   config. It reports every problem at once, and the exporter refuses to write
   an invalid workbook.
 - **Round transaction:** `playRound(cfg, state, rng)` takes the 80 cr wager,
-  adds the progressive contributions, and plays the base spin, Hold & Spin and
-  free games to completion. It returns ordered semantic events and a win
+  adds the progressive contributions, and plays the base spin and any Cash
+  Collect bonus to completion. It returns ordered semantic events and a win
   breakdown.
 - **Settlement:** `settleRound(state, result)` credits the win. It rejects a
   stale or duplicate result.
@@ -117,29 +119,36 @@ be in any order.
 
 ## Playable game
 
-The game in `web/` is an original East Asian theme ("Golden Fortune"), laid out in
-portrait (720 × 1280 design size): jackpot meters at the top, a collection pot
-above the reels that money-ball sparks fly into, and the reels at the bottom. It is made of
-placeholder art drawn in code: 福 禄 寿 喜 tiles, A–10 ranks, a WILD plate,
-a red-envelope BONUS scatter, and cash coins.
+The game in `web/` reuses the Golden Fortune placeholder art (drawn in code),
+laid out in portrait (720 × 1280 design size): five jackpot meters at the top,
+three coloured pots above the reels, and the reels at the bottom.
+
+- **Base game:** gems land in green, blue, red or tri-colour, each with its
+  value, and send sparks into the pot of their colour. The jade 聚 COLLECT
+  symbol lands on reel 1 only.
+- **Cash Collect:** a 5 × 5 grid whose bottom three rows sit over the reels.
+  The gold frame is the collector; it slides to every gem and grows at each
+  power-up. Coins outside the frame when the cells stop are dimmed and lost.
+  The panel above shows the active pots, the power-up bar, spins left and the
+  running total.
 
 **Using real art.** List image files in `web/public/assets/manifest.json`.
 Any symbol you leave out keeps its placeholder.
 
 ```json
-{ "symbols": { "M1": "symbols/m1.png", "WW": "symbols/wild.png" },
-  "coin": "symbols/coin.png", "valueCoin": "symbols/coin-plain.png",
-  "jackpotCoins": { "Major": "symbols/major.png" }, "emptyCell": "symbols/empty.png" }
+{ "symbols": { "M1": "symbols/m1.png", "CL": "symbols/collector.png" },
+  "coin": "symbols/coin.png", "gems": { "Green": "symbols/gem-green.png", "Diamond": "symbols/diamond.png" },
+  "emptyCell": "symbols/empty.png" }
 ```
 
 Images are cell-sized (136 × 112 design pixels) and are referenced relative to
-`web/public/assets/`.
+`web/public/assets/`. Gem and coin faces are plain; values are drawn on top.
 
-**Debug panel** (⚙ or the D key). Each scenario sets up the next spin; the
-engine then plays the round normally.
-- **Forced scenarios:** 3 SC1, 5 SC1, Hold & Spin, free games + Hold & Spin, a big line win.
-- **MB table:** force Low, Mid or High.
-- **Presentation:** turbo, and marking the weighted Hold & Spin position.
+**Debug panel** (⚙ or the D key). Each scenario sets up the next spin.
+- **Forced scenarios:** collector + gems (a normal trigger), More Spins only,
+  Doubles only, Throw only, all three pots, a big line win. The pot scenarios
+  start the bonus with exactly those pots; the bonus then plays normally.
+- **Presentation:** turbo.
 - **Random numbers:** seeded or live.
 - **Credits:** add 10,000 or 100,000.
 - **Session and last round:** session RTP and the last round's breakdown, with
@@ -150,4 +159,5 @@ engine then plays the round normally.
 `.github/workflows/pages.yml` runs the tests, builds the game and publishes
 `dist/` to GitHub Pages on every push. To set it up the first time, open the
 repository's **Settings → Pages** and set **Source** to **GitHub Actions**.
-After that, the game is at `https://wstaufe-dev.github.io/Claude-Proto/`.
+After that, the game is at `https://wstaufe-dev.github.io/Cash-Collect-Proto/`.
+On a free GitHub plan, Pages needs the repository to be public.

@@ -1,6 +1,6 @@
 @echo off
-rem Claude-Proto: runs the Monte Carlo simulation on the current math config.
-title Claude-Proto - Simulation
+rem Cash-Collect-Proto: runs the Monte Carlo simulation on the current math config.
+title Cash-Collect-Proto - Simulation
 cd /d "%~dp0"
 rem --- Check Node.js is installed and new enough (Vite 8 needs 20.19+ or 22.12+) ---
 where node >nul 2>nul
@@ -29,7 +29,7 @@ if not exist "node_modules\" (
   if errorlevel 1 ( pause & exit /b 1 )
 )
 echo.
-echo  Simulates the math in math\proto_v2.config.json (export it from Excel first).
+echo  Simulates the math in math\cashcollect.config.json (export it from Excel first).
 echo  Press Enter to accept the value in [brackets].
 echo.
 set "ROUNDS=10000000"

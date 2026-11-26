@@ -1,10 +1,19 @@
 /**
- * Golden collection bowl heaped with glowing orbs, drawn in code.
- * Money balls that land in the base game send particles into it.
+ * Golden collection bowl heaped with glowing orbs in its gem colour, drawn in
+ * code. Gems of that colour that land in the base game send sparks into it.
  */
-import { Container, FillGradient, Graphics, Sprite, type Renderer, type Texture } from 'pixi.js';
-import { C, POT_X, POT_Y } from '../art/theme.ts';
-import { easeOutCubic, type Anim } from './anim.ts';
+import { Container, FillGradient, Graphics, Sprite, Text, type Renderer, type Texture } from 'pixi.js';
+import { C, FONT_TITLE } from '../art/theme.ts';
+import { easeOutBack, easeOutCubic, linear as linearEase, type Anim } from './anim.ts';
+
+export interface PotStyle {
+  x: number;
+  y: number;
+  scale: number;
+  /** Orb colours: light, mid, dark. */
+  orbs: [number, number, number];
+  label: string;
+}
 
 const radial = (stops: [number, number][], cx = 0.38, cy = 0.32) =>
   new FillGradient({
@@ -30,22 +39,32 @@ export class Pot extends Container {
   private readonly body = new Container();
   private glowLevel = 0;
   /** Point the particles aim for (in the parent's coordinates). */
-  readonly target = { x: POT_X, y: POT_Y - 26 };
+  readonly target: { x: number; y: number };
 
-  constructor(glow: Texture, private readonly anim: Anim) {
+  constructor(glow: Texture, private readonly anim: Anim, private readonly style: PotStyle) {
     super();
-    this.position.set(POT_X, POT_Y);
+    this.position.set(style.x, style.y);
+    this.scale.set(style.scale);
+    this.target = { x: style.x, y: style.y - 26 * style.scale };
 
     this.halo = new Sprite(glow);
     this.halo.anchor.set(0.5);
-    this.halo.tint = 0xffc94a;
+    this.halo.tint = style.orbs[1];
     this.halo.position.set(0, -30);
     this.halo.scale.set(5.2, 3.6);
     this.halo.alpha = 0.35;
     this.halo.blendMode = 'add';
 
     this.body.addChild(this.drawBowlBack(), this.drawOrbs(), this.drawBowlFront());
-    this.addChild(this.halo, this.body);
+    const label = new Text({
+      text: style.label, style: {
+        fontFamily: FONT_TITLE, fontSize: 34, fontWeight: '900', fill: C.cream, letterSpacing: 2,
+        stroke: { color: C.ink, width: 6, join: 'round' }, padding: 8,
+      },
+    });
+    label.anchor.set(0.5, 0);
+    label.position.set(0, 112);
+    this.addChild(this.halo, this.body, label);
 
     // Gentle idle shimmer
     let t = 0;
@@ -73,13 +92,14 @@ export class Pot extends Container {
       const n = 3 + row * 2;
       for (let i = 0; i < n; i++) {
         const x = -half + (2 * half * (i + 0.5)) / n + (rnd() - 0.5) * 10;
-        items.push({ x, y: y + (rnd() - 0.5) * 6, r: 13 + rnd() * 6, orb: rnd() < 0.45 });
+        items.push({ x, y: y + (rnd() - 0.5) * 6, r: 13 + rnd() * 6, orb: rnd() < 0.7 });
       }
     }
     for (const it of items) {
       if (it.orb) {
-        g.circle(it.x, it.y, it.r + 3).fill({ color: 0xffd36a, alpha: 0.25 });
-        g.circle(it.x, it.y, it.r).fill(radial([[0, 0xffffff], [0.3, 0xffe58a], [0.75, 0xf0a020], [1, 0x8a4a08]]));
+        const [l, m, d] = this.style.orbs;
+        g.circle(it.x, it.y, it.r + 3).fill({ color: m, alpha: 0.25 });
+        g.circle(it.x, it.y, it.r).fill(radial([[0, 0xffffff], [0.3, l], [0.75, m], [1, d]]));
       } else {
         g.ellipse(it.x, it.y, it.r * 1.1, it.r * 0.7).fill(radial([[0, C.goldLight], [0.6, C.gold], [1, C.goldDark]]));
         g.ellipse(it.x, it.y, it.r * 1.1, it.r * 0.7).stroke({ width: 1.5, color: 0x6b4510 });
@@ -104,6 +124,17 @@ export class Pot extends Container {
     // Foot
     g.ellipse(0, 100, 62, 12).fill(linear([[0, C.gold], [1, 0x6b4510]]));
     return g;
+  }
+
+  /** The pot pops: it bounces and flares. */
+  async pop() {
+    this.glowLevel = 1;
+    await this.anim.tween(700, (t) => {
+      this.body.scale.set(1 + 0.18 * Math.sin(t * Math.PI));
+      this.body.rotation = 0.06 * Math.sin(t * Math.PI * 6) * (1 - t);
+    }, linearEase);
+    this.body.rotation = 0;
+    await this.anim.tween(250, (t) => this.body.scale.set(1.0 + 0.04 * (1 - t)), easeOutBack);
   }
 
   /** A particle reached the pot. */

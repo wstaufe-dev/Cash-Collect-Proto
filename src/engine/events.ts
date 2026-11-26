@@ -86,6 +86,8 @@ export interface CcSpinEvent {
   spin: number;
   /** Collector size whose strip was used. */
   stripSize: number;
+  /** Strip stop for each of the 25 cells (index = cell). */
+  stops: number[];
   /** Frame when the cells stopped (decides which coins count). */
   frame: Frame;
   /** Gems and coins that landed on the strip. */

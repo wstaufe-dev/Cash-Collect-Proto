@@ -9,11 +9,11 @@ const js = readFileSync(`${dir}/${files.find((f) => f.endsWith('.js'))}`, 'utf8'
   .replace(/[\u0080-\uffff]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
 const css = readFileSync(`${dir}/${files.find((f) => f.endsWith('.css'))}`, 'utf8').replace(/[\u0080-\uffff]/g, (ch) => `\\${ch.charCodeAt(0).toString(16)} `);
 
-const page = `<title>Golden Fortune</title>
+const page = `<title>Cash Collect</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%E7%A6%8F%E7%A6%84%E5%AF%BF%E5%96%9C&family=Cinzel:wght@700;900&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%E7%A6%8F%E7%A6%84%E5%AF%BF%E5%96%9C%E8%81%9A&family=Cinzel:wght@700;900&display=block" rel="stylesheet">
 <style>
 :root { color-scheme: dark; }
 html, body { height: 100%; }
@@ -29,5 +29,5 @@ ${css}
 ${js}
 </script>
 `;
-writeFileSync('dist-artifact/golden-fortune.html', page);
-console.log(`dist-artifact/golden-fortune.html ${(page.length / 1024).toFixed(0)} KB`);
+writeFileSync('dist-artifact/cash-collect.html', page);
+console.log(`dist-artifact/cash-collect.html ${(page.length / 1024).toFixed(0)} KB`);
