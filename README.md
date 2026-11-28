@@ -5,6 +5,7 @@ engine, so a reported return can't drift from what the player sees.
 
 ```
 math/CashCollect.xlsm            math workbook with macro buttons (source of truth for data)
+math/CashCollect.xlsx            the same workbook without macros
 math/cashcollect.config.json     raw export of the workbook (generated, committed)
 docs/RULES.md                 game rules the engine implements
 docs/research/                research notes and the original design draft
@@ -104,8 +105,10 @@ changes to refresh the macros in the `.xlsm`. Then do step 5 below.
    the **Tools** tab with the buttons.
 4. **File → Save As** → type **Excel Macro-Enabled Workbook (*.xlsm)** →
    save as `math/CashCollect.xlsm`.
-5. Commit `CashCollect.xlsm` and delete `CashCollect.xlsx`, so there's one
-   workbook. The exporter uses the `.xlsm` whenever it exists.
+5. Commit `CashCollect.xlsm`. The exporter uses the `.xlsm` whenever it
+   exists, so edit the math there; the `.xlsx` is kept as a copy without
+   macros. If you change the math, update both or tell Claude which one is
+   current.
 
 If Excel shows "Microsoft has blocked macros", unblock the file (step 2 of
 the first-time setup) or add the project folder under **File → Options →
