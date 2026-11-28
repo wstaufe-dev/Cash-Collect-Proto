@@ -29,6 +29,9 @@ Do this without being asked, and tell the user it was republished.
 ## Working rules
 
 - Math data lives in `math/CashCollect.xlsm`; rules in `docs/RULES.md`. Keep both in sync.
+  `math/CashCollect.xlsx` is kept at the designer's request as a copy without
+  macros. The exporter reads the `.xlsm` when both exist; when the math
+  changes, keep the `.xlsx` matching (check by exporting both and comparing).
   The workbook's numbers are placeholders until the designer supplies the math.
 - The `.xlsm` holds the Excel tool macros (source: `tools/excel/ProtoTools.bas`).
   Edit it only with a tool that keeps the VBA project (e.g. openpyxl with
