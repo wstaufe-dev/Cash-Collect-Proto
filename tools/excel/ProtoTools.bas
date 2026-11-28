@@ -176,6 +176,7 @@ Public Sub InstallToolButtons()
     ws.Range("A14").Value = "Setup.bat - one time, after installing Node.js from nodejs.org"
     ws.Range("A15").Value = "Play Prototype.bat - plays the game in your browser"
     ws.Range("A16").Value = "Run Simulation.bat - simulates the exported math, then use Import Sim Results"
+    ws.Range("A17").Value = "Export Math Config.bat / Import Sim Results.bat - the same as the buttons, without macros"
     ws.Activate
 End Sub
 
