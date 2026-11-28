@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { randInt, ScriptedRandom, SeededRandom, WeightedTable } from '../src/engine/index.ts';
+import { clockSeed, MersenneTwister, randInt, ScriptedRandom, WeightedTable } from '../src/engine/index.ts';
 
 describe('randInt', () => {
   it('passes small raw values through unchanged', () => {
@@ -14,7 +14,7 @@ describe('randInt', () => {
   });
 
   it('is roughly uniform', () => {
-    const src = new SeededRandom(42);
+    const src = new MersenneTwister(42);
     const counts = new Array(7).fill(0);
     const n = 700_000;
     for (let i = 0; i < n; i++) counts[randInt(src, 7)]++;
@@ -41,15 +41,35 @@ describe('WeightedTable', () => {
   });
 });
 
-describe('SeededRandom', () => {
-  const take = (s: SeededRandom, n: number) => Array.from({ length: n }, () => s.nextUint32());
+describe('MersenneTwister', () => {
+  const take = (s: MersenneTwister, n: number) => Array.from({ length: n }, () => s.nextUint32());
 
-  it('is reproducible', () => expect(take(new SeededRandom(7), 20)).toEqual(take(new SeededRandom(7), 20)));
+  // Reference outputs published with MT19937 (mt19937ar.c and its test output).
+  it('matches the reference init_genrand(5489) sequence', () => {
+    const m = MersenneTwister.withGenrand(5489);
+    expect(take(m, 5)).toEqual([3499211612, 581869302, 3890346734, 3586334585, 545404204]);
+    const t = MersenneTwister.withGenrand(5489);
+    for (let i = 0; i < 9999; i++) t.nextUint32();
+    expect(t.nextUint32()).toBe(4123659995); // the 10,000th output (C++ std::mt19937 check value)
+  });
+  it('matches the reference init_by_array({0x123, 0x234, 0x345, 0x456}) sequence', () => {
+    expect(take(MersenneTwister.withKey([0x123, 0x234, 0x345, 0x456]), 5)).toEqual([1067595299, 955945823, 477289528, 4107218783, 4228976476]);
+  });
+
+  it('is reproducible', () => expect(take(new MersenneTwister(7), 20)).toEqual(take(new MersenneTwister(7), 20)));
   it('separates seeds and streams', () => {
-    expect(take(new SeededRandom(7), 20)).not.toEqual(take(new SeededRandom(8), 20));
-    expect(take(new SeededRandom(7, 0), 20)).not.toEqual(take(new SeededRandom(7, 1), 20));
+    expect(take(new MersenneTwister(7), 20)).not.toEqual(take(new MersenneTwister(8), 20));
+    expect(take(new MersenneTwister(7, 0), 20)).not.toEqual(take(new MersenneTwister(7, 1), 20));
   });
   it('returns uint32 values', () => {
-    for (const v of take(new SeededRandom(1), 1000)) expect(Number.isInteger(v) && v >= 0 && v < 2 ** 32).toBe(true);
+    for (const v of take(new MersenneTwister(1), 1000)) expect(Number.isInteger(v) && v >= 0 && v < 2 ** 32).toBe(true);
+  });
+});
+
+describe('clockSeed', () => {
+  it('returns uint32 seeds that differ from call to call', () => {
+    const seeds = new Set(Array.from({ length: 50 }, () => clockSeed()));
+    for (const v of seeds) expect(Number.isInteger(v) && v >= 0 && v < 2 ** 32).toBe(true);
+    expect(seeds.size).toBeGreaterThan(1);
   });
 });

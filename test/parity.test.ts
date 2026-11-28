@@ -3,7 +3,7 @@
  * collector rate, Cash Collect trigger rate and each pot's pop rate.
  */
 import { describe, expect, it } from 'vitest';
-import { createState, playRound, POTS, SeededRandom, settleRound } from '../src/engine/index.ts';
+import { createState, playRound, POTS, MersenneTwister, settleRound } from '../src/engine/index.ts';
 import { exactBase } from '../src/sim/exact.ts';
 import { realConfig } from './helpers.ts';
 
@@ -12,7 +12,7 @@ describe('simulated base game matches exact analysis', () => {
   const exact = exactBase(cfg);
   const n = 300_000;
   const state = createState(cfg, 1e15);
-  const src = new SeededRandom(9);
+  const src = new MersenneTwister(9);
   let lineSum = 0, lineSq = 0, collector = 0, trigger = 0;
   const pots = POTS.map(() => 0);
   for (let i = 0; i < n; i++) {

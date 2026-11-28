@@ -1,7 +1,7 @@
 import { Application, Container } from 'pixi.js';
 import raw from '../../math/cashcollect.config.json';
 import {
-  cashIn, cashOut, createState, CryptoRandom, loadConfig, playRound, SeededRandom, settleRound,
+  cashIn, cashOut, createState, CryptoRandom, loadConfig, playRound, MersenneTwister, settleRound,
   type RandomSource, type RawConfig, type RoundOptions, type RoundResult,
 } from '../../src/engine/index.ts';
 import { createSymbolArt } from './art/symbols.ts';
@@ -73,7 +73,7 @@ let busy = false;
 const debug = new DebugPanel(cfg, {
   force: (s) => { forced = s; },
   setTurbo: (on) => { presenter.turbo = on; anim.speed = on ? 2.5 : 1; },
-  useSeed: (seed) => { rng = seed === null ? new CryptoRandom() : new SeededRandom(seed); },
+  useSeed: (seed) => { rng = seed === null ? new CryptoRandom() : new MersenneTwister(seed); },
   addCredits: (n) => { state.credits += n; if (!busy) hud.setBalance(state.credits); refreshSpin(); },
 });
 
