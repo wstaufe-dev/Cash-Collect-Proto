@@ -42,32 +42,48 @@ Double-click files in the project folder:
 | File | What it does |
 |---|---|
 | `Setup.bat` | One time (and after updating the project): checks Node.js and installs packages. |
-| `Play Prototype.bat` | Starts the game and opens it in your browser. Keep its window open while playing; close it to stop. |
+| `Export Math Config.bat` | Writes `math/cashcollect.config.json` from the saved workbook. Save in Excel first; the workbook can stay open. A running prototype reloads by itself. |
 | `Run Simulation.bat` | Asks for rounds and seed, then simulates the exported math. |
-| `Install Excel Tools.bat` | Adds (or refreshes) the macros and the Tools and Sim Results tabs in the workbook. Close Excel first. |
+| `Import Sim Results.bat` | Loads `reports/sim-latest.txt` into the workbook's **Sim Results** tab. To load an older report, drag it from `reports/` onto this file. |
+| `Play Prototype.bat` | Starts the game and opens it in your browser. Keep its window open while playing; close it to stop. |
+| `Install Excel Tools.bat` | Optional: adds (or refreshes) the macro buttons and the Tools and Sim Results tabs in the workbook. Close Excel first. |
 
-Buttons on the workbook's **Tools** tab:
+Typical loop: edit the math and save → `Export Math Config.bat` →
+`Run Simulation.bat` → `Import Sim Results.bat` → `Play Prototype.bat`.
+
+**How Import Sim Results works.** It runs Excel from outside the workbook, so
+it works where IT policy blocks workbook macros. If the workbook is open in
+Excel, it fills in the Sim Results tab there and you save it yourself.
+Otherwise it opens the workbook hidden, fills in the tab, saves and closes it.
+If the workbook is open in a way it can't reach (for example read-only),
+it stops with a message and changes nothing.
+
+### Optional: macro buttons in the workbook
+
+If macros are allowed on your computer, `Install Excel Tools.bat` also adds
+buttons to a **Tools** tab that do the same as the batch files:
 
 | Button | What it does |
 |---|---|
-| Export Math Config | Saves the workbook and writes `math/cashcollect.config.json`. A running prototype reloads by itself. |
+| Export Math Config | Saves the workbook and writes `math/cashcollect.config.json`. |
 | Import Sim Results | Loads `reports/sim-latest.txt` into the **Sim Results** tab. |
 | Import Other Results… | Loads an older report you pick from `reports/`. |
 
-Typical loop: edit the math → **Export Math Config** → `Run Simulation.bat` →
-**Import Sim Results** → `Play Prototype.bat`.
+Some company computers block what these macros do, and a button then stops
+with a "Permission denied" error. Use the batch files instead; they need no
+macros.
 
 ### First-time setup
 
 1. Install Node.js (LTS) from https://nodejs.org with the default options.
 2. **Before extracting a downloaded zip**, right-click it → Properties →
-   tick **Unblock** → OK. Otherwise Windows warns about the `.bat` files and
-   Excel blocks the macros.
+   tick **Unblock** → OK. Otherwise Windows warns about the `.bat` files (and
+   Excel blocks the optional macros).
 3. Prefer a folder outside OneDrive (e.g. `C:\work\Cash-Collect-Proto`). OneDrive
    slows down `npm install` and can lock files.
 4. Double-click `Setup.bat`.
 
-### Adding the macros to the workbook (once)
+### Adding the macro buttons to the workbook (optional, once)
 
 The macro code lives in `tools/excel/ProtoTools.bas`, so changes to it can be
 reviewed in git.
