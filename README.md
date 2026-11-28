@@ -4,7 +4,7 @@ A Cash Collect slot prototype built on a shared math engine (a separate package 
 engine, so a reported return can't drift from what the player sees.
 
 ```
-math/CashCollect.xlsx            math workbook (source of truth for data)
+math/CashCollect.xlsm            math workbook with macro buttons (source of truth for data)
 math/cashcollect.config.json     raw export of the workbook (generated, committed)
 docs/RULES.md                 game rules the engine implements
 docs/research/                research notes and the original design draft

@@ -28,12 +28,14 @@ Do this without being asked, and tell the user it was republished.
 
 ## Working rules
 
-- Math data lives in `math/CashCollect.xlsx`; rules in `docs/RULES.md`. Keep both in sync.
+- Math data lives in `math/CashCollect.xlsm`; rules in `docs/RULES.md`. Keep both in sync.
   The workbook's numbers are placeholders until the designer supplies the math.
-- If `math/CashCollect.xlsm` exists, it replaces the `.xlsx` and holds the Excel
-  tool macros (source: `tools/excel/ProtoTools.bas`). Edit it only with a tool
-  that keeps the VBA project (e.g. openpyxl with `keep_vba=True`); ExcelJS
-  drops macros, so never write the workbook back with ExcelJS.
+- The `.xlsm` holds the Excel tool macros (source: `tools/excel/ProtoTools.bas`).
+  Edit it only with a tool that keeps the VBA project (e.g. openpyxl with
+  `keep_vba=True`); ExcelJS drops macros, so never write the workbook back with
+  ExcelJS. The designer's laptop blocks the macros ("Permission denied"), so the
+  batch files `Export Math Config.bat` and `Import Sim Results.bat` are the
+  main way to export and import; keep them working.
 - The `.bat`, `.bas` and `.ps1` files must keep CRLF line endings
   (`.gitattributes` marks them `-text`).
 - All award logic belongs in `src/engine/`; `web/` only animates engine events.
