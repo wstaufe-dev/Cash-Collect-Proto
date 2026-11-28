@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  breakdownTotal, cashIn, cashOut, createState, playRound, POT_DOUBLES, POT_SPINS, POT_THROW, SeededRandom,
+  breakdownTotal, cashIn, cashOut, createState, playRound, POT_DOUBLES, POT_SPINS, POT_THROW, MersenneTwister,
   SettlementError, settleRound, TRI,
   type CcItem, type Frame, type GameConfig, type GameEvent, type RoundResult,
 } from '../src/engine/index.ts';
@@ -15,7 +15,7 @@ describe('wager, meters and settlement', () => {
 
   it('debits the bet and credits the win only on settlement', () => {
     const state = createState(cfg, 1000);
-    const result = playRound(cfg, state, new SeededRandom(3));
+    const result = playRound(cfg, state, new MersenneTwister(3));
     expect(state.credits).toBe(1000 - cfg.bet);
     settleRound(state, result);
     expect(state.credits).toBe(1000 - cfg.bet + result.totalWin);
@@ -23,7 +23,7 @@ describe('wager, meters and settlement', () => {
 
   it('adds 0.56 cr to Major and 0.16 cr to Grand per spin', () => {
     const state = createState(cfg, BIG);
-    const r = playRound(cfg, state, new SeededRandom(5), { forceBaseStops: [0, 0, 0, 0, 0] });
+    const r = playRound(cfg, state, new MersenneTwister(5), { forceBaseStops: [0, 0, 0, 0, 0] });
     if (r.jackpotWins.length === 0) {
       expect(r.metersAtStart[cfg.majorJackpot]).toBe(10_000_000 + 56);
       expect(r.metersAtStart[cfg.grandJackpot]).toBe(100_000_000 + 16);
@@ -32,25 +32,25 @@ describe('wager, meters and settlement', () => {
 
   it('rejects stale, duplicate and out-of-order settlement', () => {
     const state = createState(cfg, BIG);
-    const r1 = playRound(cfg, state, new SeededRandom(1));
-    expect(() => playRound(cfg, state, new SeededRandom(2))).toThrow(SettlementError);
+    const r1 = playRound(cfg, state, new MersenneTwister(1));
+    expect(() => playRound(cfg, state, new MersenneTwister(2))).toThrow(SettlementError);
     settleRound(state, r1);
     expect(() => settleRound(state, r1)).toThrow(SettlementError);
   });
 
   it('refuses to play without enough credits', () => {
-    expect(() => playRound(cfg, createState(cfg, cfg.bet - 1), new SeededRandom(1))).toThrow(SettlementError);
+    expect(() => playRound(cfg, createState(cfg, cfg.bet - 1), new MersenneTwister(1))).toThrow(SettlementError);
   });
 
   it('is deterministic for a seed', () => {
-    const run = () => playRound(cfg, createState(cfg, BIG), new SeededRandom(42), { forcePots: [true, true, true] });
+    const run = () => playRound(cfg, createState(cfg, BIG), new MersenneTwister(42), { forcePots: [true, true, true] });
     expect(run()).toEqual(run());
   });
 
   it('allows cash in and out only between rounds', () => {
     const state = createState(cfg, 0);
     cashIn(state, 500);
-    const r = playRound(cfg, state, new SeededRandom(1));
+    const r = playRound(cfg, state, new MersenneTwister(1));
     expect(() => cashIn(state, 10)).toThrow();
     expect(() => cashOut(state)).toThrow();
     settleRound(state, r);
@@ -63,7 +63,7 @@ function bonusRounds(cfg: GameConfig, want: number, forcePots?: boolean[]): Roun
   const state = createState(cfg, BIG);
   const out: RoundResult[] = [];
   for (let seed = 1; out.length < want; seed++) {
-    const r = playRound(cfg, state, new SeededRandom(seed), forcePots ? { forcePots } : {});
+    const r = playRound(cfg, state, new MersenneTwister(seed), forcePots ? { forcePots } : {});
     settleRound(state, r);
     if (r.events.some((e) => e.type === 'ccStart')) out.push(r);
   }
@@ -74,7 +74,7 @@ describe('pots', () => {
   const cfg = realConfig();
   const state = createState(cfg, BIG);
   const spins = Array.from({ length: 20_000 }, (_, i) => {
-    const r = playRound(cfg, state, new SeededRandom(1000 + i));
+    const r = playRound(cfg, state, new MersenneTwister(1000 + i));
     settleRound(state, r);
     return ofType(r.events, 'spin')[0];
   });

@@ -1,10 +1,12 @@
 /**
  * Monte Carlo simulator.
  *
- *   npm run sim -- [--rounds 10000000] [--seed 1] [--workers N] [--config math/cashcollect.config.json]
+ *   npm run sim -- [--rounds 10000000] [--seed N] [--workers N] [--config math/cashcollect.config.json]
  *
- * Each worker runs its own SeededRandom stream (seed, workerIndex), so a
- * given (seed, workers, rounds) always gives the same result.
+ * Without --seed, the seed comes from the clock, so every run differs. The
+ * report records the seed; pass it back with --seed (and the same --workers
+ * and --rounds) to replay a run exactly. Each worker runs its own
+ * MersenneTwister stream (seed, workerIndex).
  * Writes a JSON report and a tab-delimited text report to reports/, and
  * copies the text report to reports/sim-latest.txt for the Excel import.
  */
@@ -13,14 +15,17 @@ import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { exactBase } from './exact.ts';
 import { DEFAULT_CONFIG, loadConfigFile } from './load.ts';
-import { POTS } from '../engine/index.ts';
+import { POTS, clockSeed } from '../engine/index.ts';
 import { merge, WIN_BUCKETS, type Stats } from './stats.ts';
 
 const args = new Map<string, string>();
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i += 2) args.set(argv[i].replace(/^--/, ''), argv[i + 1]);
 const rounds = Number(args.get('rounds') ?? 10_000_000);
-const seed = Number(args.get('seed') ?? 1) >>> 0;
+const seedArg = args.get('seed');
+if (seedArg !== undefined && !/^\d+$/.test(seedArg)) throw new Error('--seed must be a whole number (0 to 4294967295)');
+const seed = seedArg === undefined ? clockSeed() : Number(seedArg) >>> 0;
+const seedSource = seedArg === undefined ? 'from the clock' : 'chosen';
 const workers = Math.max(1, Math.min(Number(args.get('workers') ?? availableParallelism()), rounds));
 const configPath = args.get('config') ?? DEFAULT_CONFIG;
 if (!Number.isInteger(rounds) || rounds <= 0) throw new Error('--rounds must be a positive integer');
@@ -79,12 +84,12 @@ const row = (label: string, ...cols: string[]) => {
 };
 const note = (text: string, ...cols: string[]) => { console.log(text); tsv.push([section, text.trim().replace(/:$/, ''), ...cols]); };
 
-console.log(`\n${cfg.sourceFile}  (sha256 ${cfg.sourceSha256.slice(0, 12)}…)  seed ${seed}, ${workers} workers`);
+console.log(`\n${cfg.sourceFile}  (sha256 ${cfg.sourceSha256.slice(0, 12)}…)  seed ${seed} (${seedSource}), ${workers} workers`);
 console.log(`${fmt(N)} rounds in ${secs.toFixed(1)} s (${(N / secs / 1e6).toFixed(2)}M rounds/s), bet ${bet} cr`);
 tsv.push(['Section', 'Item', 'Value', 'Value 2']);
 tsv.push([section, 'Date', new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC']);
 tsv.push([section, 'Config file', cfg.sourceFile], [section, 'Config sha256', cfg.sourceSha256]);
-tsv.push([section, 'Rounds', String(N)], [section, 'Seed', String(seed)], [section, 'Workers', String(workers)]);
+tsv.push([section, 'Rounds', String(N)], [section, 'Seed', String(seed)], [section, 'Seed source', seedSource], [section, 'Generator', 'MT19937 Mersenne Twister'], [section, 'Workers', String(workers)]);
 tsv.push([section, 'Seconds', secs.toFixed(1)], [section, 'Bet (cr)', String(bet)]);
 
 heading('RETURN TO PLAYER');

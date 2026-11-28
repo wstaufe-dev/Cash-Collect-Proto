@@ -35,10 +35,16 @@ echo.
 set "ROUNDS=10000000"
 set /p "ROUNDS=Rounds to play [10000000]: "
 set "ROUNDS=%ROUNDS:,=%"
-set "SEED=1"
-set /p "SEED=Random seed [1]: "
+echo  Leave the seed blank for a new random run (seeded from the clock).
+echo  To replay an earlier run exactly, enter its seed from that report.
+set "SEED="
+set /p "SEED=Random seed [blank = from the clock]: "
 echo.
-call npm run sim -- --rounds %ROUNDS% --seed %SEED%
+if defined SEED (
+  call npm run sim -- --rounds %ROUNDS% --seed %SEED%
+) else (
+  call npm run sim -- --rounds %ROUNDS%
+)
 if errorlevel 1 (
   echo.
   echo  The simulation failed. See the messages above.

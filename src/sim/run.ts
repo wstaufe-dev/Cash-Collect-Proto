@@ -1,9 +1,9 @@
 /** Runs rounds through the shared engine and accumulates statistics. */
-import { createState, playRound, SeededRandom, settleRound, type GameConfig } from '../engine/index.ts';
+import { createState, playRound, MersenneTwister, settleRound, type GameConfig } from '../engine/index.ts';
 import { emptyStats, record, type Stats } from './stats.ts';
 
 export function runRounds(cfg: GameConfig, seed: number, stream: number, rounds: number, onProgress?: (done: number) => void): Stats {
-  const src = new SeededRandom(seed, stream);
+  const src = new MersenneTwister(seed, stream);
   const state = createState(cfg, Number.MAX_SAFE_INTEGER / 4);
   const stats = emptyStats(cfg);
   const every = 250_000;
