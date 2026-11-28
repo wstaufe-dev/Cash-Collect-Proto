@@ -1,7 +1,7 @@
 # Cash Collect Proto — Game Rules
 
 The rules the shared math engine implements. All numeric data lives in
-`math/CashCollect.xlsx`; this document describes how that data is used.
+`math/CashCollect.xlsm`; this document describes how that data is used.
 Table and setting names in `code` are the workbook's headers. All amounts
 are in credits (cr).
 
