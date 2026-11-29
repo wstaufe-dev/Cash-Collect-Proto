@@ -28,7 +28,16 @@ export interface Views {
 export class Presenter {
   turbo = false;
 
-  constructor(private readonly cfg: GameConfig, private readonly v: Views, private readonly anim: Anim) {}
+  /**
+   * @param waitForSpin Resolves when the player presses SPIN. Cash Collect waits
+   *   for it before every bonus spin; `prompt` is shown under the grid meanwhile.
+   */
+  constructor(
+    private readonly cfg: GameConfig,
+    private readonly v: Views,
+    private readonly anim: Anim,
+    private readonly waitForSpin: (prompt: string) => Promise<void>,
+  ) {}
 
   private get t() {
     return this.turbo || this.anim.skipping;
@@ -104,6 +113,9 @@ export class Presenter {
 
         case 'ccSpin': {
           const before = e.spinsLeft - e.spinsAdded + 1;
+          // The player starts every bonus spin.
+          await this.waitForSpin(`PRESS SPIN · ${before} SPIN${before === 1 ? '' : 'S'} LEFT`);
+          v.message.set('');
           v.panel.setSpins(before - 1);
           const labels = new Map(e.landed.map((i) => [i.cell, itemLabel(cfg, i)]));
           const byId = new Map(e.landed.map((i) => [i.id, i]));

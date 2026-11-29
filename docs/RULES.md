@@ -70,6 +70,8 @@ There are no scatters and no free games.
 
 ### 4.2 Each spin
 
+The player starts each spin by pressing SPIN.
+
 1. Every one of the 25 cells takes a uniform random stop on the bonus strip
    for the collector's **current size**: `CC Strip 2x2`, `CC Strip 3x3`,
    `CC Strip 4x4` or `CC Strip 5x5`. A strip holds:
