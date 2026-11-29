@@ -16,7 +16,8 @@ import { Worker } from 'node:worker_threads';
 import { exactBase } from './exact.ts';
 import { DEFAULT_CONFIG, loadConfigFile } from './load.ts';
 import { POTS, clockSeed } from '../engine/index.ts';
-import { merge, WIN_BUCKETS, type Stats } from './stats.ts';
+import { componentDefs, merge, type Stats } from './stats.ts';
+import { componentTable, payloadTable, printTable, tableRows, type Table } from './summary.ts';
 
 const args = new Map<string, string>();
 const argv = process.argv.slice(2);
@@ -92,6 +93,16 @@ tsv.push([section, 'Config file', cfg.sourceFile], [section, 'Config sha256', cf
 tsv.push([section, 'Rounds', String(N)], [section, 'Seed', String(seed)], [section, 'Seed source', seedSource], [section, 'Generator', 'MT19937 Mersenne Twister'], [section, 'Workers', String(workers)]);
 tsv.push([section, 'Seconds', secs.toFixed(1)], [section, 'Bet (cr)', String(bet)]);
 
+// ---------- summary tables ----------
+const tables: Table[] = [
+  componentTable(componentDefs(cfg), s.compWin, s.compAwards, N, bet),
+  payloadTable('Base Game Payloading', s.basePayCount, s.basePayWin),
+  payloadTable('Bonus Payloading', s.bonusPayCount, s.bonusPayWin),
+  payloadTable('Full Game Payloading', s.fullPayCount, s.fullPayWin),
+];
+for (const t of tables) printTable(t);
+console.log('\n(Odds and hit rates count paid spins. Payloading bins are win ÷ bet: Min ≤ win < Max.)');
+
 heading('RETURN TO PLAYER');
 row('Total', pct(rtp), `± ${pct(ci)} (95%)`);
 const src: [string, number, number | null][] = [
@@ -142,11 +153,6 @@ for (let k = cfg.ccStartSize; k <= cfg.ccSize; k++) row(`    ${k} × ${k}`, cc ?
 heading('VOLATILITY');
 row('Std dev per round', `${sdX.toFixed(2)} × bet`);
 row('Max round win', `${fmt(s.maxWin / bet)} × bet`, `${fmt(s.maxWin)} cr`);
-note('  Round win distribution (× bet):');
-s.winBuckets.forEach((n, k) => {
-  const label = k === 0 ? '0' : k === 1 ? '(0, 1)' : WIN_BUCKETS[k] === Infinity ? `≥ ${WIN_BUCKETS[k - 1]}` : `[${WIN_BUCKETS[k - 1]}, ${WIN_BUCKETS[k]})`;
-  row(`    ${label}`, pct(n / N, 4), int(n));
-});
 
 mkdirSync('reports', { recursive: true });
 const out = `reports/sim-${cfg.sourceSha256.slice(0, 8)}-seed${seed}-${N}.json`;
@@ -156,7 +162,10 @@ writeFileSync(out, JSON.stringify({
 }, null, 2));
 const outTxt = out.replace(/\.json$/, '.txt');
 // UTF-8 with a byte-order mark and Windows line endings, so Excel and Notepad read ×, ≥ and ± correctly.
-writeFileSync(outTxt, '\uFEFF' + tsv.map((r) => r.map((c) => c.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n') + '\r\n');
+// The summary tables first, each followed by a spacer row (two empty cells, so the Excel import keeps the gap).
+const spacer = ['', ''];
+const rows = [...tables.flatMap((t) => [...tableRows(t), spacer]), ...tsv];
+writeFileSync(outTxt, '\uFEFF' + rows.map((r) => r.map((c) => c.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\r\n') + '\r\n');
 copyFileSync(outTxt, 'reports/sim-latest.txt');
 console.log(`\nReport written to ${out}`);
 console.log(`Text report written to ${outTxt} (copied to reports/sim-latest.txt for the Excel import)`);
