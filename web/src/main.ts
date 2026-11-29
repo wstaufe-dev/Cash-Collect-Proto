@@ -65,7 +65,23 @@ meters.show(state.meters);
 hud.setBalance(state.credits);
 message.set('PRESS SPIN TO PLAY');
 art.prebake(prebakeLabels(cfg));
-const presenter = new Presenter(cfg, { grid, cc, panel, meters, message, banner, hud, pots, particles }, anim);
+
+/** Set while Cash Collect is waiting for the player to press SPIN. */
+let spinWaiter: (() => void) | null = null;
+/** When the current SPIN prompt appeared (taps just after it are leftover skip taps, not a spin). */
+let promptAt = 0;
+const waitForSpin = (prompt: string) => new Promise<void>((resolve) => {
+  anim.skipping = false; // a skip earlier in the round doesn't carry into the bonus spins
+  promptAt = performance.now();
+  message.set(prompt);
+  hud.setSpinState('ready');
+  spinWaiter = () => {
+    spinWaiter = null;
+    hud.setSpinState('busy');
+    resolve();
+  };
+});
+const presenter = new Presenter(cfg, { grid, cc, panel, meters, message, banner, hud, pots, particles }, anim, waitForSpin);
 
 let forced: Scenario | null = null;
 let busy = false;
@@ -84,6 +100,11 @@ function refreshSpin() {
 refreshSpin();
 
 async function spin() {
+  if (spinWaiter) {
+    if (performance.now() - promptAt < 400) return; // ignore a double-tap that was meant as SKIP
+    spinWaiter();
+    return;
+  }
   if (busy) { anim.skipping = true; return; }
   if (state.credits < cfg.bet) { message.set(state.credits === 0 ? 'PRESS CASH IN TO PLAY' : 'INSUFFICIENT CREDITS'); return; }
 
@@ -139,4 +160,4 @@ window.addEventListener('keydown', (e) => {
 
 // For debugging in the console.
 let current: RoundResult | null = null;
-Object.assign(window, { game: { cfg, state, currentRound: () => current } });
+Object.assign(window, { game: { cfg, state, waitingForSpin: () => spinWaiter !== null, currentRound: () => current } });

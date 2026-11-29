@@ -152,7 +152,7 @@ three coloured pots above the reels, and the reels at the bottom.
   The gold frame is the collector; it slides to every gem and grows at each
   power-up. Coins outside the frame when the cells stop are dimmed and lost.
   The panel above shows the active pots, the power-up bar, spins left and the
-  running total.
+  running total. The player presses SPIN to start each bonus spin.
 
 **Using real art.** List image files in `web/public/assets/manifest.json`.
 Any symbol you leave out keeps its placeholder.
