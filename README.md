@@ -29,9 +29,15 @@ npm run build               # static build in dist/
 ```
 
 **The math is placeholder** until the designer's numbers arrive (about 96%
-RTP, Cash Collect about 1 in 78). The simulator prints return by source, with exact base-game figures alongside
-for comparison, plus trigger and pot frequencies (with exact figures), Cash Collect statistics, volatility
-and the win distribution. It writes the full report to `reports/` (ignored by
+RTP, Cash Collect about 1 in 78). The simulator report opens with a **Game Component Summary** (RTP%, odds as
+paid spins per award, average pay in credits and hit rate% for the base game,
+the bonus, the full game and each feature and jackpot) and three
+**payloading** tables (base game, bonus, full game): win-size bins from
+0–0.5× to 300×+ bet, each with its share of that component's RTP and of its
+occurrences. Odds and hit rates count paid spins; a feature row counts the
+spins that triggered it, other rows the spins in which they paid. Below the
+tables come exact base-game figures beside simulated ones, trigger
+frequencies, feature statistics and volatility. It writes the full report to `reports/` (ignored by
 git). Each run is seeded from the clock, so results differ run to run; the report
 records the seed, and `--seed N` with the same workers and rounds replays a
 run exactly. It also
