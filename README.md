@@ -8,7 +8,6 @@ math/CashCollect.xlsm            math workbook with macro buttons (source of tru
 math/CashCollect.xlsx            the same workbook without macros
 math/cashcollect.config.json     raw export of the workbook (generated, committed)
 docs/RULES.md                 game rules the engine implements
-docs/research/                research notes and the original design draft
 tools/export-config.ts        Excel → JSON exporter
 web/                          PixiJS game (presentation adapter over the shared engine)
 src/engine/                   shared engine: config loader, RNG, evaluation, round transaction

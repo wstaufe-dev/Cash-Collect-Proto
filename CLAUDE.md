@@ -42,5 +42,7 @@ Do this without being asked, and tell the user it was republished.
 - The `.bat`, `.bas` and `.ps1` files must keep CRLF line endings
   (`.gitattributes` marks them `-text`).
 - All award logic belongs in `src/engine/`; `web/` only animates engine events.
-- Design decisions and their history: `docs/research/` (research notes, the
-  original draft and the session log).
+- The game's design decisions are recorded in `docs/RULES.md`.
+- Never put another studio's game, studio, character, symbol or feature names,
+  concept documents or screenshots into this repository (files, commit
+  messages or branch names). Use original names.

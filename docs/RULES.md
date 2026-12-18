@@ -136,7 +136,7 @@ Each spin, after the cells land, the thrower appears with chance `Throw
 Chance` (Yes : No; 1 in 3 on average). The number of throws comes from
 `Throw Count`. Each throw lands on a random blank cell and becomes a gem
 (value from `MBPay Bonus`, and it can split under Doubles). If there are
-fewer blank cells than throws, the extra throws are not thrown.
+fewer blank cells than throws, the extra throws are skipped.
 
 ## 6. Jackpots
 
